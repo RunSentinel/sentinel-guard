@@ -241,6 +241,7 @@ const waitlistNote = byId('waitlist-note')
 const waitlistReady = validWaitlistEndpoint(endpoint)
 if (waitlistReady) {
   waitlistNote.textContent = 'Join the private Sentinel Cloud waitlist. Your email is never placed in public GitHub issues.'
+  byId('waitlist-actions').hidden = true
   waitlistForm.hidden = false
 } else if (endpoint) {
   waitlistNote.textContent = 'Waitlist signup is temporarily unavailable. Please try again later.'

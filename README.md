@@ -4,7 +4,7 @@
 
 **[Live Landing Page & Interactive Threat Simulator →](https://runsentinel.github.io/sentinel-guard/)**
 
-![Sentinel Guard Mission Control](docs/mission-control.png)
+![Sentinel Guard Pro Mission Control showing a multi-agent fleet](docs/mission-control.png)
 
 ## Free Core vs. Sentinel Guard Pro
 
@@ -18,12 +18,16 @@
 | Local Mission Control dashboard & SQLite history | ✓ | ✓ |
 | Optional Sentinel Cloud link (`sentinel cloud link`) | ✓ | ✓ |
 | Auto-routing cost saver (downgrades heavy heartbeats) | — | ✓ |
+| Savings Receipt (shows how much Sentinel saved you over the last 30 days) | — | ✓ |
+| Stuck Agent Stopper (pauses agents that repeat failed fixes without making progress) | — | ✓ |
+| Timed Permission Passes (approve an action for the next 5 runs or 30 minutes) | — | ✓ |
+| Safe Tool Results (strips unexpected fields from MCP tool outputs) | — | ✓ |
 | 14-pattern outbound DLP firewall | — | ✓ |
 | MCP tool-change pinning & proxy | — | ✓ |
 | Remote approvals (Cloud, Slack, Discord, Telegram, Email) | — | ✓ |
 | Git worktree contracts, Ed25519 audit archive & morning reports | — | ✓ |
 
-See [pricing and early access](https://runsentinel.github.io/sentinel-guard/#pricing) to lock in a Founding `$15/mo` spot (first 10 members).
+The first 10 founding members pay `$15/mo` for Pro. See [pricing and Cloud early access](https://runsentinel.github.io/sentinel-guard/#pricing).
 
 ## Quickstart
 
@@ -34,12 +38,15 @@ git clone https://github.com/runsentinel/sentinel-guard.git
 cd sentinel-guard
 npm ci --ignore-scripts
 
-# Boot Mission Control with zero API keys needed
+# Open the Free Core demo with one mock agent and zero API keys
 node sentinel.mjs demo
+```
 
-# Generate a single-agent preset and wrap your coding agent
-node sentinel.mjs init --preset claude
-node sentinel.mjs wrap -- claude
+To wrap Claude Code, stop the demo with Ctrl+C. With Claude Code installed and your Anthropic API key configured, create a separate preset and start the agent.
+
+```powershell
+node sentinel.mjs init --preset claude --config claude.yaml
+node sentinel.mjs wrap --config claude.yaml -- claude
 ```
 
 ## CLI Reference

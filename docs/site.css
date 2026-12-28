@@ -461,6 +461,8 @@ th.hi { color: var(--text) }
   justify-content: space-between;
   gap: 18px;
 }
+.waitlist-copy { flex: 1 1 360px }
+.waitlist-actions { display: flex; flex-wrap: wrap; gap: 10px }
 .waitlist h3 { margin: 0 0 4px; font-size: 1.12rem }
 .waitlist p { margin: 0; color: var(--muted); font-size: .9rem }
 .waitlist-form { display: flex; flex-wrap: wrap; gap: 10px; flex: 1 1 320px; justify-content: flex-end }

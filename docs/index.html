@@ -32,7 +32,7 @@
       <div class="eyebrow"><span class="eyebrow-dot"></span>Sentinel Guard Free Core + Pro ($29/mo) · Keys Stay Local</div>
       <h1>Let coding agents ship overnight.<br><span class="accent">Wake up to signed proof.</span></h1>
       <p class="lead">
-        Sentinel wraps <strong>Claude Code</strong>, <strong>Codex CLI</strong>, and <strong>MCP tools</strong> in a local loopback proxy with hard nanodollar USD caps, 14-pattern outbound DLP, MCP rug-pull pinning, and Git worktree contracts. Real API keys go directly to model providers and are never given to wrapped agents or Sentinel Cloud.
+        Set a hard spend cap, review risky commands, and stop one <strong>Claude Code</strong> or <strong>Codex CLI</strong> agent with Free Core. <strong>Sentinel Guard Pro</strong> adds shared budgets for multi-agent fleets, 14-pattern outbound DLP, MCP tool pinning, and Git worktree contracts. Real API keys go directly to model providers and are never given to wrapped agents or Sentinel Cloud.
       </p>
       <div class="hero-cta">
         <a href="#quickstart" class="btn btn-primary">Try Local Demo (Free, No Keys)</a>
@@ -49,7 +49,7 @@
         <div class="window">
           <div class="window-bar">
             <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-            <span class="window-url">http://127.0.0.1:4317 — Sentinel Mission Control (v1.0.0-rc.1)</span>
+            <span class="window-url">http://127.0.0.1:4317 — Sentinel Guard Pro Mission Control (v1.0.0-rc.1)</span>
           </div>
           <img src="mission-control.png" alt="Sentinel Mission Control dashboard showing shift spend gauge, interactive spend curve, model breakdown, pending approvals, fleet status, and kill switch">
         </div>
@@ -81,8 +81,8 @@
       </div>
       <div class="sandbox">
         <div class="sandbox-controls">
-          <h3>Simulate an Overnight Shift</h3>
-          <p>Works with real OpenAI, Anthropic, Gemini &amp; multi-MCP locally — this browser preview simulates the exact policy verdicts and live spend curve.</p>
+          <h3>Simulate a Sentinel Guard Pro Shift</h3>
+          <p>Try a request below to see how Pro handles it and how much of the mock budget remains.</p>
           <button type="button" class="sim-btn" data-demo="route">
             <span>Heavy 60 KB Heartbeat Poll (Opus)</span>
             <span class="tag tag-mint">AUTO-ROUTE</span>
@@ -129,8 +129,8 @@
   <section id="features" class="block">
     <div class="wrap">
       <div class="sec-head">
-        <h2>Built for Everything That Breaks Overnight</h2>
-        <p>Real-time runtime enforcement — not another passive logger that only emails you after your card gets charged.</p>
+        <h2>How Sentinel Guard Pro Protects a Fleet</h2>
+        <p>Set a shared budget, review risky actions, and check what changed overnight.</p>
       </div>
       <div class="cards">
         <article class="card">
@@ -236,25 +236,15 @@
   <section id="quickstart" class="block">
     <div class="wrap">
       <div class="sec-head">
-        <h2>Try It Locally in 30 Seconds</h2>
-        <p>Zero API spend required — run <code>sentinel demo</code> for a 3-agent mock fleet, wrap a real coding agent, or link Sentinel Cloud in under a minute.</p>
+        <h2>Run Free Core Locally</h2>
+        <p>With Git and Node.js 22.13+ installed, run <code>node sentinel.mjs demo</code> to open Free Core’s single-agent demo in Mission Control. It runs locally with zero API keys. Multi-agent fleets are part of Sentinel Guard Pro.</p>
       </div>
       <div class="code-box">
         <button type="button" id="copy-qs" class="btn copy-top">Copy</button>
         <pre id="qs-code">git clone https://github.com/runsentinel/sentinel-guard.git
 cd sentinel-guard
 npm ci --ignore-scripts
-
-# 1. Boot the Mission Control demo (zero API keys needed)
-node sentinel.mjs demo
-
-# 2. Wrap a real coding agent inside a guarded shift
-node sentinel.mjs init --preset claude
-node sentinel.mjs wrap -- claude
-
-# 3. Optional: link Sentinel Cloud (LLM keys stay on your machine)
-node sentinel.mjs cloud link --url https://cloud.example.com --token -
-node sentinel.mjs demo --cloud</pre>
+node sentinel.mjs demo</pre>
       </div>
     </div>
   </section>
@@ -263,7 +253,7 @@ node sentinel.mjs demo --cloud</pre>
     <div class="wrap">
       <div class="sec-head">
         <h2>Flat Control-Plane Pricing. Zero Token Markup.</h2>
-        <p>Start free on one agent with a hard spend cap and kill switch. Upgrade to Sentinel Pro when you run fleets, want automatic savings, or need remote approvals and signed audit archives.</p>
+        <p>Start free on one agent with a hard spend cap and kill switch. Upgrade to Sentinel Guard Pro when you run fleets, want automatic savings, or need remote approvals and signed audit archives.</p>
       </div>
       <div class="pricing">
         <div class="tier">
@@ -280,17 +270,22 @@ node sentinel.mjs demo --cloud</pre>
         </div>
 
         <div class="tier featured">
-          <strong class="tier-accent">Sentinel Pro · Founding $15/mo</strong>
+          <strong class="tier-accent">Sentinel Guard Pro</strong>
           <div class="price">$29 <span>/ month</span></div>
+          <strong>Founding $15/month (first 10 spots)</strong>
           <ul>
-            <li>Everything in Free Core · <strong>First 10 Founding spots locked at $15/mo</strong></li>
-            <li>Multi-agent fleet caps &amp; auto-routing cost saver</li>
+            <li>Everything in Free Core</li>
+            <li>Multi-agent fleet caps &amp; auto-routing to cheaper models</li>
+            <li><strong>Savings Receipt</strong> shows how much Sentinel saved you over the last 30 days.</li>
+            <li><strong>Stuck Agent Stopper</strong> pauses agents that keep trying the same failed fix without making progress.</li>
+            <li><strong>Timed Permission Passes</strong> let you approve an action for the next 5 runs or 30 minutes.</li>
+            <li>With <strong>Safe Tool Results</strong>, Sentinel strips unexpected fields from MCP tool outputs before agents see them.</li>
             <li>14-pattern outbound DLP firewall &amp; MCP tool-change pinning</li>
             <li>Remote approvals &amp; kill switch (Cloud, Slack, Discord, Telegram, Email)</li>
             <li>Git worktree contracts, Ed25519 audit archive &amp; morning reports</li>
             <li>5 connected machines · 5 seats · 90-day archive · 15 policy templates</li>
           </ul>
-          <a href="#waitlist" class="btn btn-primary">Claim Founding Member</a>
+          <a href="#waitlist" class="btn btn-primary">Check Pro Early Access</a>
         </div>
 
         <div class="tier">
@@ -303,14 +298,19 @@ node sentinel.mjs demo --cloud</pre>
             <li>20 alert channels &amp; 100 shared policy templates</li>
             <li>Enterprise from $399/mo+</li>
           </ul>
-          <a href="#waitlist" class="btn">Request Team Access</a>
+          <a href="#waitlist" class="btn">Check Team Early Access</a>
         </div>
       </div>
 
       <div id="waitlist" class="waitlist">
-        <div>
-          <h3>Want multi-agent fleets, auto-routing, and 90-day+ signed archives?</h3>
-          <p id="waitlist-note">The private waitlist is opening soon. Your email is never placed in public GitHub issues.</p>
+        <div class="waitlist-copy">
+          <h3>Sentinel Cloud Early Access</h3>
+          <p id="waitlist-note">Cloud self-serve signup is opening soon — you can run Free Core right now with zero API keys.</p>
+        </div>
+        <div id="waitlist-actions" class="waitlist-actions">
+          <a href="#quickstart" class="btn btn-primary">Run Free Core Now</a>
+          <a href="https://github.com/RunSentinel/sentinel-guard" class="btn">View on GitHub</a>
+          <a href="https://github.com/RunSentinel/sentinel-guard/releases" class="btn">Releases</a>
         </div>
         <form id="waitlist-form" class="waitlist-form" hidden>
           <input id="waitlist-email" type="email" required placeholder="you@company.com" aria-label="Email address">
