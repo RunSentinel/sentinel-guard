@@ -1,0 +1,10 @@
+node_modules/
+npm-cache/
+.stress-*/
+*.db
+*.db-wal
+*.db-shm
+sentinel-audit.json
+shift.pem
+.phase-done.json
+node-compile-cache/

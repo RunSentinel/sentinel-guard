@@ -1,0 +1,26 @@
+{
+  "name": "sentinel-guard",
+  "version": "1.0.0-rc.1",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "sentinel": "./sentinel.mjs"
+  },
+  "engines": { "node": ">=22.13" },
+  "files": [
+    "*.mjs",
+    "!*.test.mjs",
+    "index.html",
+    "dashboard.css",
+    "dashboard.js",
+    "shift.yaml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node sentinel.mjs --mock",
+    "start:db": "node sentinel.mjs --mock --db sentinel.db",
+    "test": "node --test"
+  },
+  "dependencies": { "yaml": "2.9.1" }
+}

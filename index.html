@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sentinel · Mission control</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script defer src="/dashboard.js"></script>
+</head>
+<body>
+  <header id="topbar">
+    <div class="wrap bar">
+      <div class="brand"><span class="mark" aria-hidden="true"></span>Sentinel</div>
+      <span class="badge" id="environment" hidden></span>
+      <span class="badge badge-mint" id="badge-db" hidden>SQLite</span>
+      <span class="badge badge-mint" id="badge-mcp" hidden>MCP</span>
+      <span class="badge badge-mint" id="badge-notify" hidden>Alerts</span>
+      <span class="badge badge-mint" id="badge-telegram" hidden>Telegram</span>
+      <span class="badge badge-mint" id="badge-cloud" hidden>Cloud</span>
+      <div class="spacer"></div>
+      <span class="connection" id="connection" role="status">Connecting</span>
+      <button id="open-palette" type="button" class="btn-subtle btn-cmd" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">Commands <kbd>Ctrl K</kbd></button>
+      <button id="open-rules" type="button" class="btn-subtle" aria-haspopup="dialog">Rules</button>
+      <button id="open-history" type="button" class="btn-subtle" aria-haspopup="dialog">Past shifts</button>
+      <button id="open-connect" type="button" class="btn-subtle" aria-haspopup="dialog">Connect</button>
+      <a href="/audit" download="sentinel-audit.json" class="btn-subtle">Export audit</a>
+      <button id="theme-toggle" type="button" class="btn-subtle" aria-label="Color theme" aria-pressed="true">Dark</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="title">
+      <div class="title-main">
+        <h1>Mission control</h1>
+        <div class="shift">
+          <strong id="mode"><span class="status-dot" aria-hidden="true"></span><span id="mode-text">Waiting</span></strong>
+          <span id="agent"></span>
+          <span id="hours"></span>
+          <span id="countdown"></span>
+          <span class="shift-inline-actions">
+            <button id="open-cap" type="button" class="btn-inline" disabled>Adjust cap</button>
+            <button id="extend-shift" type="button" class="btn-inline" disabled>+1h</button>
+          </span>
+        </div>
+      </div>
+      <button id="kill" type="button" disabled title="Emergency kill switch (cuts proxy tokens &amp; aborts active streams)">
+        <span aria-hidden="true"></span>Kill switch
+      </button>
+    </div>
+
+    <div id="notice" role="alert" hidden></div>
+
+    <section id="simbar" class="simbar" hidden aria-label="Mock shift simulator">
+      <div class="simrow">
+        <span class="sim-pill">SIM</span>
+        <button type="button" class="btn-sim-primary" data-sim="story">▶ Run overnight demo</button>
+        <select id="sim-agent" aria-label="Simulator agent" hidden></select>
+        <span id="simstatus" role="status">Fire real local requests through Sentinel's vault, policy engine &amp; SSE stream</span>
+        <details id="sim-individual" class="sim-triggers">
+          <summary>Triggers</summary>
+          <div class="simbuttons">
+            <button type="button" data-sim="stream">Stream /v1/responses + tools</button>
+            <button type="button" data-sim="risky" class="sim-warn">Trigger approval gate</button>
+            <button type="button" data-sim="injection" class="sim-danger">Prompt injection (.env)</button>
+            <button type="button" data-sim="route">Heavy heartbeat auto-route</button>
+            <button type="button" data-sim="loop" class="sim-danger">Runaway retry loop</button>
+            <button type="button" data-sim="rate_limit" class="sim-warn">Upstream 429 rate limit</button>
+            <button type="button" data-sim="mcp_rugpull" class="sim-danger">MCP schema rug-pull</button>
+            <button type="button" data-sim="cap_freeze" class="sim-warn">Spend cap freeze</button>
+            <button type="button" data-sim="contract_preview">Contract verified preview</button>
+            <button type="button" data-sim="contract_fail" class="sim-danger">Contract violation preview</button>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="spend">
+        <div class="head">
+          <div class="head-title">
+            <h2>Shift spend</h2>
+            <span id="reserved"></span>
+          </div>
+          <div class="spend-toggles">
+            <div class="seg" role="group" aria-label="Chart Y scale">
+              <button type="button" class="seg-btn active" data-scale="auto" aria-pressed="true">Auto-fit</button>
+              <button type="button" class="seg-btn" data-scale="cap" aria-pressed="false">Full cap</button>
+            </div>
+            <div class="seg" role="group" aria-label="Chart time window">
+              <button type="button" class="seg-btn active" data-window="active" aria-pressed="true">Activity</button>
+              <button type="button" class="seg-btn" data-window="shift" aria-pressed="false">Full shift</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="amount">
+          <strong id="spent"><span id="spent-main">—</span><span id="spent-sub" class="spent-sub"></span></strong>
+          <span id="cap"></span>
+          <span id="percent"></span>
+          <span id="burn-badge" class="badge" hidden></span>
+        </div>
+
+        <div class="gauge" id="gauge" role="meter" aria-label="Budget used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <canvas id="gauge-canvas" class="gauge-canvas" aria-hidden="true"></canvas>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="chart" tabindex="0" role="img" aria-label="Cumulative spend during the shift. Use left and right arrow keys to inspect timeline points."></canvas>
+          <div id="chart-live" class="sr-only" aria-live="polite"></div>
+        </div>
+
+        <div class="chart-legend" aria-hidden="true">
+          <span class="legend-item"><span class="legend-line"></span>Spend</span>
+          <span class="legend-item"><span class="legend-dash"></span>Projected</span>
+          <span class="legend-item"><span class="legend-dot dot-red"></span>Blocked / Error</span>
+          <span class="legend-item"><span class="legend-dot dot-amber"></span>Approval / Loop</span>
+          <span class="legend-item"><span class="legend-dot dot-mint"></span>Routed</span>
+          <span class="legend-hint">Hover or ← → to inspect</span>
+        </div>
+
+        <div class="stats">
+          <div class="stat-tile"><span>Remaining</span><strong id="remaining">—</strong></div>
+          <div class="stat-tile"><span>Burn / hr</span><strong id="burn-rate">—</strong></div>
+          <div class="stat-tile"><span>Tokens</span><strong id="tokens">—</strong></div>
+          <div class="stat-tile"><span>Requests</span><strong id="requests">—</strong></div>
+          <div class="stat-tile">
+            <span>Blocked</span>
+            <strong id="blocked" class="stat-alert">0</strong>
+            <small id="provider-errors" class="stat-sub" hidden></small>
+          </div>
+          <div class="stat-tile"><span>Saved</span><strong id="saved" class="stat-mint">$0.00</strong></div>
+        </div>
+
+        <div id="model-breakdown" class="model-breakdown" hidden>
+          <div class="subhead">
+            <h3>Spend by model</h3>
+            <span id="model-summary" class="muted-meta"></span>
+          </div>
+          <canvas id="model-bar" class="model-bar" role="img" aria-label="Spend distribution by model"></canvas>
+          <ul id="model-list" class="model-list"></ul>
+        </div>
+      </section>
+
+      <section class="approvals" id="approvals-panel">
+        <div class="head">
+          <h2>Pending approvals</h2>
+          <span class="count" id="count">0</span>
+        </div>
+        <div id="queue"></div>
+        <div class="empty" id="clear" hidden>
+          <span aria-hidden="true">✓</span>
+          <strong>Queue clear</strong>
+          <small>High-risk writes pause here for 1-click sign-off</small>
+        </div>
+        <div id="session-allows" class="session-allows" hidden>
+          <div class="subhead">
+            <h3>Shift-scoped allows</h3>
+            <span class="count count-mint" id="session-allows-count">0</span>
+          </div>
+          <div id="session-allows-list" class="session-allows-list"></div>
+        </div>
+      </section>
+
+      <section class="fleet">
+        <div class="head">
+          <h2>Fleet</h2>
+          <span id="fleet-summary" class="muted-meta"></span>
+        </div>
+        <div id="roster"></div>
+      </section>
+
+      <section class="feed">
+        <div class="head">
+          <h2>Flight feed <span class="count count-muted" id="feed-count">0</span></h2>
+          <span class="clock" id="clock"></span>
+        </div>
+        <div class="feed-controls">
+          <div class="chips" role="tablist" aria-label="Filter flight feed">
+            <button type="button" class="chip active" data-filter="all" aria-selected="true">All</button>
+            <button type="button" class="chip" data-filter="blocked" aria-selected="false">Blocked</button>
+            <button type="button" class="chip" data-filter="approval" aria-selected="false">Approvals</button>
+            <button type="button" class="chip" data-filter="llm" aria-selected="false">LLM</button>
+            <button type="button" class="chip" data-filter="error" aria-selected="false">Errors</button>
+            <button type="button" class="chip" data-filter="policy" aria-selected="false">System</button>
+          </div>
+          <div class="feed-inputs">
+            <select id="feed-agent" aria-label="Filter flight feed by agent">
+              <option value="">All agents</option>
+            </select>
+            <input id="feed-search" type="search" placeholder="Search events…  /" aria-label="Search events" aria-keyshortcuts="/">
+          </div>
+        </div>
+        <ol id="events" aria-label="Latest events"></ol>
+        <div id="feed-empty" class="feed-empty" hidden>No events match this filter.</div>
+      </section>
+
+      <div class="rail">
+        <section class="policies">
+          <div class="head">
+            <h2>Guardrails</h2>
+            <button id="open-rules-inline" type="button" class="btn-link">View active rules →</button>
+          </div>
+          <div class="option">
+            <div>
+              <strong>Approval gate</strong>
+              <small>Hold high-risk shell, file &amp; MCP writes</small>
+            </div>
+            <button type="button" disabled role="switch" aria-label="Approval gate" data-key="ask"></button>
+          </div>
+          <div class="option">
+            <div>
+              <strong>Retry loop breaker</strong>
+              <small>Block identical repeating LLM loops</small>
+            </div>
+            <button type="button" disabled role="switch" aria-label="Retry loop breaker" data-key="loop"></button>
+          </div>
+          <div class="option">
+            <div>
+              <strong>Cheap model routing</strong>
+              <small>Auto-downgrade heavy heartbeat polls</small>
+            </div>
+            <button type="button" disabled role="switch" aria-label="Cheap model routing" data-key="routing"></button>
+          </div>
+        </section>
+
+        <section class="tester">
+          <div class="head">
+            <h2>Policy dry run</h2>
+            <small>No side effects</small>
+          </div>
+          <div class="dry-examples" aria-label="Quick examples">
+            <button type="button" class="chip chip-mono" data-dry="env">.env</button>
+            <button type="button" class="chip chip-mono" data-dry="push">git push origin main</button>
+            <button type="button" class="chip chip-mono" data-dry="mcp">unknown_tool</button>
+          </div>
+          <form id="rule-form">
+            <div class="rule-selectors">
+              <label>Action
+                <select id="rule-kind">
+                  <option value="shell">Shell</option>
+                  <option value="file">File</option>
+                  <option value="mcp">MCP</option>
+                </select>
+              </label>
+              <label>Agent <select id="rule-agent" required></select></label>
+            </div>
+            <label><span id="rule-label">Command</span>
+              <input id="rule-value" placeholder="git push origin main" required maxlength="256" autocomplete="off">
+            </label>
+            <label id="rule-op" hidden>Operation
+              <select id="file-op">
+                <option value="read">Read</option>
+                <option value="write">Write</option>
+              </select>
+            </label>
+            <label id="rule-args" hidden>Arguments (JSON)
+              <textarea id="mcp-args" rows="2" placeholder="{}"></textarea>
+            </label>
+            <button id="test-rule" type="submit" disabled>Test rule</button>
+            <div id="rule-result" role="status" hidden></div>
+          </form>
+        </section>
+      </div>
+
+      <section class="brief">
+        <div class="brief-head">
+          <div>
+            <h2>07:00 Morning brief</h2>
+            <small>Live overnight summary &amp; contract status</small>
+          </div>
+          <button id="copy-brief" type="button" class="btn-subtle">Copy brief</button>
+        </div>
+        <div class="brief-grid">
+          <pre id="brief" class="brief-text">Waiting for shift data</pre>
+          <div class="contract-panel">
+            <div id="contract" hidden>
+              <div class="contract-head">
+                <span id="contract-preview-pill" class="badge badge-amber" hidden>Mock preview</span>
+                <span id="contract-verdict" class="badge verdict"></span>
+                <span id="contract-exit" class="badge"></span>
+                <span id="contract-count" class="badge"></span>
+              </div>
+              <ul class="paths" id="contract-paths" aria-label="Changed files"></ul>
+              <ul class="violations" id="contract-violations" aria-label="Violations"></ul>
+              <details id="contract-diff" open>
+                <summary>Diff stat</summary>
+                <div id="contract-summary" class="diff-stat" role="region" aria-label="Diff summary"></div>
+              </details>
+            </div>
+            <div id="contract-empty" class="contract-empty">
+              <strong>No contract verdict yet</strong>
+              <small id="contract-empty-note">Contract verification runs automatically when a managed shift ends.</small>
+              <button id="preview-mock-contract" type="button" class="btn-subtle" hidden>Preview mock contract</button>
+            </div>
+            <div id="review" hidden>
+              <button id="merge" type="button" class="btn-primary">Merge verified changes</button>
+              <button id="rollback" type="button" class="danger">Roll back shift</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="palette-dialog" class="dialog-palette" aria-labelledby="palette-title">
+    <div class="dialog-inner palette-inner">
+      <div class="palette-head">
+        <label for="palette-input" id="palette-title" class="sr-only">Command palette</label>
+        <input id="palette-input" type="search" placeholder="Run a shift command, toggle guardrail, or trigger simulator…" autocomplete="off" aria-autocomplete="list" aria-controls="palette-list">
+        <kbd class="kbd-esc">Esc</kbd>
+      </div>
+      <ul id="palette-list" class="palette-list" role="listbox" aria-label="Commands"></ul>
+      <div class="palette-foot">
+        <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+        <span><kbd>↵</kbd> run</span>
+        <span><kbd>Esc</kbd> close</span>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="rules-drawer" class="drawer" aria-labelledby="rules-title">
+    <div class="drawer-inner">
+      <div class="modal-head">
+        <h2 id="rules-title">Active rules</h2>
+        <button id="refresh-rules" type="button" class="btn-subtle">Refresh</button>
+        <button id="close-rules" type="button" class="btn-subtle">Close</button>
+      </div>
+      <div class="drawer-toolbar">
+        <div class="chips" role="tablist" aria-label="Rule categories">
+          <button type="button" class="chip active" data-rules-tab="global" aria-selected="true">Global</button>
+          <button type="button" class="chip" data-rules-tab="agents" aria-selected="false">Agents</button>
+          <button type="button" class="chip" data-rules-tab="session" aria-selected="false">Session</button>
+          <button type="button" class="chip" data-rules-tab="guardrails" aria-selected="false">Guardrails</button>
+          <button type="button" class="chip" data-rules-tab="mcp" aria-selected="false">MCP Pins</button>
+        </div>
+        <input id="rules-search" type="search" placeholder="Filter rules, globs, tools…" aria-label="Filter active rules">
+      </div>
+      <div id="rules-content" class="drawer-body" aria-live="polite"></div>
+    </div>
+  </dialog>
+
+  <dialog id="history-drawer" class="drawer" aria-labelledby="history-title">
+    <div class="drawer-inner">
+      <div class="modal-head">
+        <h2 id="history-title">Past shifts</h2>
+        <button id="refresh-history" type="button" class="btn-subtle">Refresh</button>
+        <button id="close-history" type="button" class="btn-subtle">Close</button>
+      </div>
+      <div id="history-content" class="drawer-body" aria-live="polite"></div>
+    </div>
+  </dialog>
+
+  <dialog id="cap-dialog" class="dialog-card" aria-labelledby="cap-title">
+    <div class="dialog-inner">
+      <div class="modal-head">
+        <div>
+          <h2 id="cap-title">Budget cap &amp; shift window</h2>
+          <small>Adjust hard spend ceilings live or extend the current shift.</small>
+        </div>
+        <button id="close-cap" type="button" class="btn-subtle" aria-label="Close">Close</button>
+      </div>
+      <form id="cap-form" class="cap-form">
+        <label>Target
+          <select id="cap-target"></select>
+        </label>
+        <div id="cap-current" class="cap-current"></div>
+        <div id="cap-unfreeze-hint" class="cap-hint" hidden>Raising the cap above current spend will automatically unfreeze this budget lock.</div>
+        <label>New spend cap (USD)
+          <input id="cap-value" type="number" step="0.01" min="0.01" max="100000" required>
+        </label>
+        <div class="cap-chips" aria-label="Quick cap increments">
+          <button type="button" class="chip" data-cap-add="5">+$5</button>
+          <button type="button" class="chip" data-cap-add="10">+$10</button>
+          <button type="button" class="chip" data-cap-add="25">+$25</button>
+        </div>
+        <div id="cap-error" class="cap-error" role="alert" hidden></div>
+        <div class="modal-foot">
+          <button id="cap-submit" type="submit" class="btn-primary">Update cap</button>
+        </div>
+      </form>
+      <div class="cap-divider"></div>
+      <div class="cap-extend">
+        <div>
+          <strong>Extend shift window</strong>
+          <small id="cap-window-info">Add time to the current shift without restarting agents.</small>
+        </div>
+        <div class="cap-extend-btns">
+          <button type="button" class="btn-subtle" data-extend="60">+1h</button>
+          <button type="button" class="btn-subtle" data-extend="120">+2h</button>
+          <button type="button" class="btn-subtle" data-extend="240">+4h</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="connect-modal" class="dialog-card" aria-labelledby="connect-title">
+    <div class="dialog-inner">
+      <div class="modal-head">
+        <div>
+          <h2 id="connect-title">Connect an AI Agent to Sentinel</h2>
+          <small>Paste the Agent token printed in your Sentinel terminal (real API keys stay strictly inside Sentinel).</small>
+        </div>
+        <button id="close-connect" type="button" class="btn-subtle" aria-label="Close">Close</button>
+      </div>
+      <div class="connect-tabs">
+        <button type="button" class="chip active" data-snippet="claude">Claude Code</button>
+        <button type="button" class="chip" data-snippet="codex">Codex / OpenAI</button>
+        <button type="button" class="chip" data-snippet="gemini">Gemini</button>
+        <button type="button" class="chip" data-snippet="mcp">MCP stdio</button>
+      </div>
+      <pre id="connect-code" class="connect-code"></pre>
+      <div class="modal-foot">
+        <small>Quick launch: <code>sentinel wrap -- claude</code> or <code>sentinel wrap -- codex</code>.
+          <span id="connect-mcp" hidden>For MCP, run <code>sentinel mcp --server &lt;name&gt;</code>.</span>
+        </small>
+        <button id="copy-connect" type="button" class="btn-primary">Copy snippet</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="dialog-card dialog-sm" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <div class="dialog-inner">
+      <div class="modal-head">
+        <h2 id="confirm-title">Confirm action</h2>
+        <button id="confirm-close" type="button" class="btn-subtle" aria-label="Close">Close</button>
+      </div>
+      <p id="confirm-message" class="confirm-message"></p>
+      <div class="modal-foot confirm-foot">
+        <button id="confirm-cancel" type="button" class="btn-subtle">Cancel</button>
+        <button id="confirm-ok" type="button" class="danger">Confirm</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>
