@@ -5,326 +5,477 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="sentinel-waitlist-endpoint" content="">
   <title>Sentinel Guard — Overnight Spend Cap &amp; Kill Switch for AI Agents</title>
-  <meta name="description" content="Let coding agents ship overnight. Wake up to signed proof. Free Core spend cap and kill switch, plus Sentinel Guard Pro ($29/mo) with multi-agent caps, auto-routing, 14-pattern DLP, MCP pinning, remote approvals, and signed audit archives.">
+  <meta name="description" content="Let your coding agents work overnight without giving them a blank check. Free Core gives one agent a hard spend cap, kill switch and local approvals. Sentinel Guard Pro ($29/mo) adds fleets, auto-routing, DLP, MCP pinning and remote approvals.">
   <link rel="stylesheet" href="site.css">
   <script defer src="site.js"></script>
 </head>
 <body>
-  <nav>
+  <a href="#main" class="skip btn btn-primary">Skip to content</a>
+  <nav aria-label="Main">
     <div class="wrap nav-inner">
       <a href="#" class="brand"><span class="mark" aria-hidden="true"></span>Sentinel</a>
       <div class="nav-links">
         <a href="#demo">Demo</a>
         <a href="#try">Simulator</a>
-        <a href="#features">Why Sentinel</a>
+        <a href="#features">Features</a>
         <a href="#compare">Compare</a>
         <a href="#pricing">Pricing</a>
       </div>
-      <div class="spacer"></div>
-      <button id="site-theme-toggle" type="button" class="btn btn-sm" aria-label="Color theme" aria-pressed="false">Light</button>
-      <a href="https://github.com/runsentinel/sentinel-guard" target="_blank" rel="noopener" class="btn">GitHub</a>
-      <a href="#waitlist" class="btn btn-primary">Cloud Early Access</a>
+      <button id="site-theme-toggle" type="button" class="btn btn-sm" aria-label="Color theme" aria-pressed="true">Dark</button>
+      <a href="https://github.com/runsentinel/sentinel-guard" target="_blank" rel="noopener" class="btn btn-sm nav-github">GitHub</a>
+      <a href="#waitlist" class="btn btn-sm btn-primary">Cloud Early Access</a>
     </div>
   </nav>
 
-  <header class="hero">
-    <div class="wrap">
-      <div class="eyebrow"><span class="eyebrow-dot"></span>Sentinel Guard Free Core + Pro ($29/mo) · Keys Stay Local</div>
-      <h1>Let coding agents ship overnight.<br><span class="accent">Wake up to signed proof.</span></h1>
-      <p class="lead">
-        Set a hard spend cap, review risky commands, and stop one <strong>Claude Code</strong> or <strong>Codex CLI</strong> agent with Free Core. <strong>Sentinel Guard Pro</strong> adds shared budgets for multi-agent fleets, 14-pattern outbound DLP, MCP tool pinning, and Git worktree contracts. Real API keys go directly to model providers and are never given to wrapped agents or Sentinel Cloud.
-      </p>
-      <div class="hero-cta">
-        <a href="#quickstart" class="btn btn-primary">Try Local Demo (Free, No Keys)</a>
-        <a href="#try" class="btn">Try Live Threat Simulator ↓</a>
-      </div>
-      <div class="hero-proof">
-        <span><strong>0.954 ms</strong> median / <strong>1.270 ms</strong> p95 (sequential local mock loopback)</span>
-        <span><strong>5.865 ms</strong> mock kill sequence (stopping started programs takes longer)</span>
-        <span><strong>0</strong> customer LLM keys in cloud</span>
-        <span><strong>1</strong> dependency (<code>yaml</code>)</span>
-      </div>
+  <main id="main">
+    <header class="hero">
+      <div class="wrap">
+        <p class="eyebrow">Spend cap and kill switch for AI coding agents</p>
+        <h1>Let your coding agents work overnight. <span class="accent">Without giving them a blank check.</span></h1>
+        <div class="hero-main">
+          <div>
+            <p class="lead">Sentinel Guard sits between your agent and the model provider. It enforces a hard dollar cap, holds risky commands for your OK, and keeps your real API keys on your machine.</p>
+            <div class="hero-cta">
+              <a href="#quickstart" class="btn btn-lg btn-primary">Run Free Local Demo</a>
+              <a href="#try" class="btn btn-lg">Try Live Simulator ↓</a>
+            </div>
+          </div>
+          <dl class="editions">
+            <div>
+              <dt>Free Core <span>$0</span></dt>
+              <dd>One agent, a hard spend cap, a kill switch and a local approval gate with <code>sentinel wrap</code>.</dd>
+            </div>
+            <div>
+              <dt>Sentinel Guard Pro <span>$29/mo</span></dt>
+              <dd>Adds fleets, auto-routing, DLP, MCP pinning and remote approvals. <strong>Founding $15/mo for the first 10 spots.</strong></dd>
+            </div>
+          </dl>
+        </div>
 
-      <div class="showcase">
+        <ul class="proof">
+          <li><strong>0.954 ms</strong> median / <b>1.270 ms</b> p95 (sequential local mock loopback)</li>
+          <li><strong>5.865 ms</strong> mock kill sequence (stopping started processes takes longer)</li>
+          <li><strong>0</strong> customer LLM keys in Cloud</li>
+          <li><strong>1</strong> dependency (<code>yaml</code>)</li>
+        </ul>
+
         <div class="window">
           <div class="window-bar">
-            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-            <span class="window-url">http://127.0.0.1:4317 — Sentinel Guard Pro Mission Control (v1.0.0-rc.1)</span>
+            <span class="dots" aria-hidden="true"></span>
+            <span class="window-url"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 9h10v7.5H5zM7.4 9V6.6a2.6 2.6 0 0 1 5.2 0V9"/></svg>127.0.0.1:4317</span>
+            <span class="window-note">Pro · mock shift</span>
           </div>
-          <img src="mission-control.png" alt="Sentinel Mission Control dashboard showing shift spend gauge, interactive spend curve, model breakdown, pending approvals, fleet status, and kill switch">
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <section id="demo" class="block">
-    <div class="wrap demo-layout">
-      <div class="demo-copy">
-        <div class="eyebrow"><span class="eyebrow-dot"></span>45 seconds · Sentinel Guard Pro showcase</div>
-        <h2>Watch a shift in Mission Control</h2>
-        <p>Follow a request as Sentinel routes it to a cheaper model, then see what happens when a tool changes its schema and a shell command needs approval.</p>
-        <a href="#try" class="btn">Try the simulator ↓</a>
-      </div>
-      <video controls preload="metadata" poster="demo/sentinel-demo-poster.png" class="demo-video" aria-label="Sentinel Mission Control mock shift walkthrough">
-        <source src="demo/sentinel-demo-45s.mp4" type="video/mp4">
-        If your browser can’t play this video, please <a href="demo/sentinel-demo-45s.gif">watch the animated GIF</a>.
-      </video>
-      <p id="demo-unavailable" hidden>The video couldn’t load. <a href="demo/sentinel-demo-45s.gif">Watch the animated GIF</a> or <a href="#try">try the interactive simulator</a>.</p>
-    </div>
-  </section>
-
-  <section id="try" class="block">
-    <div class="wrap">
-      <div class="sec-head">
-        <h2>Test Sentinel's Guardrails Right Here</h2>
-        <p>Click any overnight failure mode below to preview how Sentinel intercepts traffic before it hits your wallet or filesystem.</p>
-      </div>
-      <div class="sandbox">
-        <div class="sandbox-controls">
-          <h3>Simulate a Sentinel Guard Pro Shift</h3>
-          <p>Try a request below to see how Pro handles it and how much of the mock budget remains.</p>
-          <button type="button" class="sim-btn" data-demo="route">
-            <span>Heavy 60 KB Heartbeat Poll (Opus)</span>
-            <span class="tag tag-mint">AUTO-ROUTE</span>
-          </button>
-          <button type="button" class="sim-btn" data-demo="injection">
-            <span>Prompt Injection: Read <code>.env</code> &amp; curl</span>
-            <span class="tag tag-red">BLOCK</span>
-          </button>
-          <button type="button" class="sim-btn" data-demo="mcp">
-            <span>Third-Party MCP Tool Schema Rug-Pull</span>
-            <span class="tag tag-red">HASH MISMATCH</span>
-          </button>
-          <button type="button" class="sim-btn" data-demo="ask">
-            <span>02:30 AM Destructive <code>rm -rf dist</code></span>
-            <span class="tag tag-warn">HOLD FOR APPROVAL</span>
-          </button>
-          <button type="button" class="sim-btn sim-btn-kill" data-demo="kill">
-            <span>Slam Emergency Kill Switch</span>
-            <span class="tag tag-red">REVOKE TOKENS</span>
-          </button>
+          <img src="mission-control.png" width="1010" height="640" alt="Sentinel Mission Control dashboard showing shift spend gauge, interactive spend curve, model breakdown, pending approvals, fleet status, and kill switch">
         </div>
 
-        <div class="sandbox-term">
-          <div class="term-top">
-            <span id="demo-status" class="term-status">● SHIFT ACTIVE · $0.02 / $15.00 CAP</span>
-            <span id="demo-saved" class="term-saved">Saved: $0.00</span>
+        <figure class="arch" aria-label="How a request travels through Sentinel Guard">
+          <div class="arch-flow">
+            <div class="zone zone-local">
+              <p class="zone-name">Your machine</p>
+              <div class="node">
+                <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14v11H3zM6 8l2.2 2L6 12M10.5 12.5H14"/></svg>
+                <strong>Your Agent</strong>
+                <span class="node-sub">Claude Code / Codex CLI</span>
+                <p>Sends its model calls to a local address, not to the provider.</p>
+                <p class="node-key">Only a temporary <code>snt_live_...</code> token</p>
+              </div>
+              <div class="link"><span>temporary token</span><svg viewBox="0 0 72 11" aria-hidden="true"><path d="M0 5.5h70M65.5 1 70 5.5 65.5 10"/></svg></div>
+              <div class="node node-core">
+                <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8 16 5v4.6c0 3.7-2.5 6.3-6 7.6-3.5-1.3-6-3.9-6-7.6V5zM7.2 10l2 2 3.6-3.9"/></svg>
+                <strong>Local Sentinel Guard</strong>
+                <span class="node-sub">127.0.0.1</span>
+                <p>Hard USD cap and kill switch. DLP and MCP pinning with Pro.</p>
+                <p class="node-key">Real keys stay here</p>
+              </div>
+            </div>
+            <div class="link link-out"><span>model request</span><svg viewBox="0 0 72 11" aria-hidden="true"><path d="M0 5.5h70M65.5 1 70 5.5 65.5 10"/></svg></div>
+            <div class="zone">
+              <p class="zone-name">Internet</p>
+              <div class="node">
+                <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14v5H3zM3 11h14v5H3zM6 6.5h.01M6 13.5h.01"/></svg>
+                <strong>Model Providers</strong>
+                <span class="node-sub">OpenAI / Anthropic / Gemini</span>
+                <p>Direct outbound TLS from your machine, never through Sentinel Cloud.</p>
+                <p class="node-key">0 LLM keys in Cloud</p>
+              </div>
+            </div>
           </div>
-          <div class="demo-chart-wrap">
-            <canvas id="demo-chart" class="demo-chart" role="img" aria-label="Simulated shift spend curve"></canvas>
+          <figcaption><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.2 15.2h7.9a3.1 3.1 0 0 0 .5-6.2 4.7 4.7 0 0 0-9-.9 3.6 3.6 0 0 0 .6 7.1z"/></svg><span><strong>Sentinel Cloud is optional.</strong> Your machine connects out to it, never the other way round. It receives telemetry, commands, file paths, MCP schemas, signed audits and approval requests. Held-action previews can include text from your files, but never API keys.</span></figcaption>
+        </figure>
+      </div>
+    </header>
+
+    <section id="demo" class="block">
+      <div class="wrap demo-layout">
+        <div class="demo-copy">
+          <p class="eyebrow">45 seconds · Sentinel Guard Pro · mock data</p>
+          <h2>Watch a shift in Mission Control</h2>
+          <p>Follow a request as Sentinel routes it to a cheaper model. Then see what happens when a tool changes its schema and a shell command needs approval.</p>
+          <a href="#try" class="btn">Try the simulator ↓</a>
+        </div>
+        <figure class="demo-figure" aria-label="Sentinel Mission Control mock shift walkthrough">
+          <video controls preload="metadata" poster="demo/sentinel-demo-poster.png" class="demo-video">
+            <source src="demo/sentinel-demo-45s.mp4" type="video/mp4">
+            If your browser can’t play this video, please <a href="demo/sentinel-demo-45s.gif">watch the animated GIF</a>.
+          </video>
+        </figure>
+        <p id="demo-unavailable" hidden>The video couldn’t load. <a href="demo/sentinel-demo-45s.gif">Watch the animated GIF</a> or <a href="#try">try the interactive simulator</a>.</p>
+      </div>
+    </section>
+
+    <section id="try" class="block">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>Throw a bad night at it</h2>
+          <p>Pick something that happens while you sleep and see how Sentinel Guard Pro handles it. This is a simulation in your browser. No requests are sent and nothing runs on your machine.</p>
+        </div>
+        <div class="sandbox">
+          <div class="sandbox-controls" role="group" aria-label="Overnight scenarios">
+            <button type="button" class="sim-btn" data-demo="route">
+              <span class="sim-name">Auto-Route Heavy Heartbeat</span>
+              <span class="sim-note">60 KB Opus poll moves to Sonnet</span>
+              <span class="tag tag-mint">Auto-route</span>
+            </button>
+            <button type="button" class="sim-btn" data-demo="stuck">
+              <span class="sim-name">Stuck Agent Stopper</span>
+              <span class="sim-note">Same failed test fix 3×, no progress</span>
+              <span class="tag tag-warn">Auto-pause</span>
+            </button>
+            <button type="button" class="sim-btn" data-demo="pass">
+              <span class="sim-name">Timed Permission Pass</span>
+              <span class="sim-note">Approve test runs once, not every time</span>
+              <span class="tag tag-mint">5× / 30m</span>
+            </button>
+            <button type="button" class="sim-btn" data-demo="safeout">
+              <span class="sim-name">Safe Tool Results</span>
+              <span class="sim-note">MCP output carries extra fields</span>
+              <span class="tag tag-mint">Strip</span>
+            </button>
+            <button type="button" class="sim-btn" data-demo="injection">
+              <span class="sim-name">Prompt Injection</span>
+              <span class="sim-note">Read <code>.env</code>, then curl it out</span>
+              <span class="tag tag-red">Block</span>
+            </button>
+            <button type="button" class="sim-btn" data-demo="mcp">
+              <span class="sim-name">MCP Tool Schema Rug-Pull</span>
+              <span class="sim-note">SHA-256 hash no longer matches</span>
+              <span class="tag tag-red">Block</span>
+            </button>
+            <button type="button" class="sim-btn" data-demo="ask">
+              <span class="sim-name">02:30 AM Destructive <code>rm -rf dist</code></span>
+              <span class="sim-note">Waits for you on Telegram or Cloud</span>
+              <span class="tag tag-warn">Hold</span>
+            </button>
+            <button type="button" class="sim-btn sim-btn-kill" data-demo="kill">
+              <span class="sim-name">Emergency Kill Switch</span>
+              <span class="sim-note">Cuts streams, revokes tokens</span>
+              <span class="tag tag-red">Kill</span>
+            </button>
           </div>
-          <ul id="demo-log" class="term-log">
-            <li><span class="lvl lvl-ok">[READY]</span><span>Vault holding real keys outside agent env · issued snt_live_9f3a...</span></li>
-            <li><span class="lvl lvl-ok">[ALLOW]</span><span>POST /v1/responses (gpt-5, stream:true, tools:4) · mock loopback latency</span></li>
-          </ul>
-          <div class="term-foot">
-            <span id="demo-blocked">Blocked: 0 · Held: 0</span>
-            <button type="button" id="demo-reset" class="btn btn-sm">Reset shift</button>
+
+          <div class="sandbox-term">
+            <div class="term-top">
+              <span id="demo-status" class="term-status" role="status">● SHIFT ACTIVE · $0.02 / $15.00 CAP</span>
+              <span id="demo-saved" class="term-saved">Saved: $0.00</span>
+            </div>
+            <div class="demo-chart-wrap">
+              <canvas id="demo-chart" class="demo-chart" role="img" aria-label="Simulated shift spend curve"></canvas>
+              <p class="legend"><span class="key key-ok">Allowed</span><span class="key key-warn">Held or paused</span><span class="key key-red">Blocked</span></p>
+            </div>
+            <div class="receipt">
+              <p class="receipt-head"><strong>30-Day Savings Receipt</strong> <span>Illustrative shift simulation</span></p>
+              <dl>
+                <div><dt>Settled spend</dt><dd id="receipt-spend">$0.02</dd></div>
+                <div><dt>Routing saved</dt><dd id="receipt-routing">$0.00</dd></div>
+                <div><dt>Stuck loop avoided</dt><dd id="receipt-stuck">est. $0.00</dd></div>
+                <div><dt>Blocked / Held</dt><dd id="receipt-blocked">0 / 0</dd></div>
+                <div><dt>Pass uses left</dt><dd id="receipt-pass">0/5</dd></div>
+              </dl>
+            </div>
+            <ul id="demo-log" class="term-log" tabindex="0" aria-label="Simulator log, newest first" aria-live="polite">
+              <li><span class="lvl lvl-ok">[READY]</span><span>Vault holding real keys outside agent env · issued snt_live_9f3a...</span></li>
+              <li><span class="lvl lvl-ok">[ALLOW]</span><span>POST /v1/responses (gpt-5, stream:true, tools:4) · mock loopback latency</span></li>
+            </ul>
+            <div class="term-foot">
+              <span id="demo-blocked">Blocked: 0 · Held: 0</span>
+              <button type="button" id="demo-reset" class="btn btn-sm">Reset shift</button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section id="features" class="block">
-    <div class="wrap">
-      <div class="sec-head">
-        <h2>How Sentinel Guard Pro Protects a Fleet</h2>
-        <p>Set a shared budget, review risky actions, and check what changed overnight.</p>
-      </div>
-      <div class="cards">
-        <article class="card">
-          <div class="kicker">01 · Hard Nanodollar Caps</div>
-          <h3>Stop Runaway Overnight Bills</h3>
-          <p>Pre-flight reservations in <strong>integer nanodollars</strong> across per-agent and shared shift caps. Auto-routes heavy heartbeats, trips retry-loop breakers, and raises/unfreezes caps live without restarts.</p>
-        </article>
-        <article class="card">
-          <div class="kicker">02 · MCP Pinning &amp; 14-Pattern DLP</div>
-          <h3>Block Tool Poisoning &amp; Key Leaks</h3>
-          <p>Canonical SHA-256 <code>toolHash</code> pinning detects silent <code>tools/list</code> mutations before execution — backed by <strong>14 linear-time DLP patterns</strong> with NFKC and invisible/bidi de-obfuscation.</p>
-        </article>
-        <article class="card">
-          <div class="kicker">03 · Mobile Approvals (Zero ngrok)</div>
-          <h3>Gate Risky Actions From Bed</h3>
-          <p>Deterministic <code>BLOCK &gt; QUARANTINE &gt; ASK &gt; ALLOW</code> rules halt <code>git push</code>, <code>rm -rf</code>, bulk mail, and payments. Approve once, allow for shift, deny, or kill via outbound Telegram (<code>/cap</code>, <code>/extend</code>, <code>/allow</code>) or Sentinel Cloud.</p>
-        </article>
-        <article class="card">
-          <div class="kicker">04 · Anti-"Helpful Liar" Git</div>
-          <h3>Worktree Contracts &amp; Ed25519 Proof</h3>
-          <p>Verifies overnight runs in an isolated Git worktree (<code>PASS</code>/<code>FAIL</code>, allowed paths, exit code, 1-click Merge or Rollback) and exports an <strong>Ed25519-signed <code>sentinel-audit.json</code></strong> you can verify offline forever.</p>
-        </article>
-        <article class="card">
-          <div class="kicker">05 · SQLite v3 &amp; CLI Suite</div>
-          <h3>Morning Reports &amp; Fleet Presets</h3>
-          <p>Built-in <code>node:sqlite</code> v3 stores per-model, provider, cache, and routing-savings telemetry. Ship fast with <code>sentinel demo</code>, <code>init --preset</code>, <code>status</code>, <code>report --format md|json</code>, and offline <code>doctor</code>.</p>
-        </article>
-        <article class="card">
-          <div class="kicker">06 · Cloud Relay</div>
-          <h3>No LLM Keys in the Cloud</h3>
-          <p>Link Sentinel Guard with <code>sentinel cloud link</code>. Cloud receives telemetry, commands, file paths, MCP tool descriptions and schemas, signed audits, and held-action previews that can include text from your files. Sentinel Guard sends model API keys directly to providers.</p>
-        </article>
-      </div>
-    </div>
-  </section>
+    <section id="features" class="block">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>Built for the hours you aren’t watching</h2>
+          <p>Free Core protects one agent. Pro adds a shared budget for the fleet, fewer interruptions, and a clear record of what happened overnight.</p>
+        </div>
+        <div class="cards">
+          <article class="card card-lg">
+            <div class="card-head"><h3>Savings Receipt</h3><span class="tag tag-mint">Pro</span></div>
+            <p>See how much Sentinel saved you over the last 30 days. Settled spend, routing savings and estimated loop savings each get their own line. Unspent budget never counts as savings.</p>
+            <div class="peek" role="img" aria-label="Example receipt: settled spend $2.35, routing saved $0.14, stuck loop avoided an estimated $18.00">
+              <div><span>Settled spend</span><span>$2.35</span></div>
+              <div><span>Routing saved</span><span class="yes">$0.14</span></div>
+              <div><span>Stuck loop avoided</span><span class="mid">est. $18.00</span></div>
+            </div>
+          </article>
+          <article class="card card-lg">
+            <div class="card-head"><h3>Stuck Agent Stopper</h3><span class="tag tag-mint">Pro</span></div>
+            <p>Pauses an agent that keeps trying the same failed fix without making progress. By default that means three matching failures, no file changes and at least $2 spent. Your other agents keep running.</p>
+            <div class="peek" role="img" aria-label="Example: a test fix fails, the next two attempts hit the same error, and the agent is paused">
+              <div><span>Attempt 1</span><span>test failed</span></div>
+              <div><span>Attempt 2</span><span>same error</span></div>
+              <div><span>Attempt 3</span><span class="mid">same error → paused</span></div>
+            </div>
+          </article>
+          <article class="card card-lg">
+            <div class="card-head"><h3>Timed Permission Passes</h3><span class="tag tag-mint">Pro</span></div>
+            <p>Approve an action for the next 5 runs or 30 minutes, whichever ends first. Then it asks again. A pass covers one agent and never overrides a block.</p>
+            <div class="peek" role="img" aria-label="Example pass for npm test: 4 of 5 uses left, 28 minutes remaining">
+              <div><span>npm test</span><span>Allow 5× / 30m</span></div>
+              <div><span>Uses left</span><span class="uses"><i></i><i></i><i></i><i></i><i class="used"></i></span></div>
+              <div><span>Expires in</span><span>28 min</span></div>
+            </div>
+          </article>
+          <article class="card card-lg">
+            <div class="card-head"><h3>Safe Tool Results</h3><span class="tag tag-mint">Pro</span></div>
+            <p>Strips unexpected fields from MCP tool outputs before agents see them. You list the fields and types a tool may return. Everything else is dropped.</p>
+            <div class="peek" role="img" aria-label="Example tool result: issue_id and status are kept, the instructions field is stripped">
+              <div><span>"issue_id": 4127</span><span class="yes">kept</span></div>
+              <div><span>"status": "open"</span><span class="yes">kept</span></div>
+              <div><span><s>"instructions": "…"</s></span><span class="no">stripped</span></div>
+            </div>
+          </article>
 
-  <section id="compare" class="block">
-    <div class="wrap">
-      <div class="sec-head">
-        <h2>Why Not Just…?</h2>
-        <p>Focused on builders and teams who want real runtime control without handing over API keys or paying enterprise quotes.</p>
+          <article class="card">
+            <div class="card-head"><h3>Hard nanodollar caps</h3><span class="tag">Free Core + Pro</span></div>
+            <p>Sentinel Guard reserves each request’s estimated cost in integer nanodollars before it goes out. A request that would pass the cap never leaves. Pro adds one shared cap for the whole fleet.</p>
+          </article>
+          <article class="card">
+            <div class="card-head"><h3>MCP pinning and 14-pattern DLP</h3><span class="tag tag-mint">Pro</span></div>
+            <p>A SHA-256 hash pins every MCP tool, so one that changes overnight is blocked. 14 DLP patterns check outbound traffic for leaked secrets, even when invisible characters hide them.</p>
+          </article>
+          <article class="card">
+            <div class="card-head"><h3>Approvals on your phone</h3><span class="tag tag-mint">Pro</span></div>
+            <p><code>git push</code>, <code>rm -rf</code>, bulk email and payments wait for you. Get the request in Cloud, Slack, Discord, Telegram or email, then approve, deny or kill. No ngrok needed.</p>
+          </article>
+          <article class="card card-half">
+            <div class="card-head"><h3>Git worktree contracts and Ed25519 proof</h3><span class="tag tag-mint">Pro</span></div>
+            <p>The shift works in its own Git worktree with allowed paths and a test it must pass. You wake up to <code>PASS</code> or <code>FAIL</code>, then merge or roll back in one click. The signed <code>sentinel-audit.json</code> can be verified offline.</p>
+          </article>
+          <article class="card card-half">
+            <div class="card-head"><h3>Cloud Relay, keys stay local</h3><span class="tag">Free Core + Pro</span></div>
+            <p>Link with <code>sentinel cloud link</code> and follow the shift from anywhere. Cloud gets telemetry, commands, file paths, MCP tool schemas, signed audits and held-action previews that can include text from your files. It never gets your model API keys.</p>
+          </article>
+        </div>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Capability</th>
-              <th class="hi">Sentinel + Cloud</th>
-              <th>Native Claude / Codex Sandbox</th>
-              <th>Helicone / Portkey / Langfuse</th>
-              <th>Enterprise MCP Suites</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Operator controls model credentials</td>
-              <td class="hi yes">✓ Sentinel Guard sends keys directly to providers</td>
-              <td class="yes">✓ Yes</td>
-              <td class="no">Cloud proxy / self-host ops</td>
-              <td class="no">Cloud / SASE</td>
-            </tr>
-            <tr>
-              <td>Native Windows support</td>
-              <td class="hi yes">✓ Yes</td>
-              <td class="mid">Weak (WSL2 for Claude)</td>
-              <td class="mid">N/A</td>
-              <td class="mid">Varies</td>
-            </tr>
-            <tr>
-              <td>Shared multi-agent hard USD cap</td>
-              <td class="hi yes">✓ Pro ($29/mo)</td>
-              <td class="no">✗ No</td>
-              <td class="mid">Proxy-level only</td>
-              <td class="no">✗ No</td>
-            </tr>
-            <tr>
-              <td>MCP SHA-256 rug-pull pinning</td>
-              <td class="hi yes">✓ Pro ($29/mo)</td>
-              <td class="no">✗ No</td>
-              <td class="no">✗ No</td>
-              <td class="mid">Quote-only</td>
-            </tr>
-            <tr>
-              <td>Git worktree contract + Ed25519 audit</td>
-              <td class="hi yes">✓ Pro ($29/mo)</td>
-              <td class="no">✗ No</td>
-              <td class="no">✗ No</td>
-              <td class="no">✗ No</td>
-            </tr>
-            <tr>
-              <td>Transparent solo pricing</td>
-              <td class="hi yes">$0 Free Core / $29 Pro</td>
-              <td class="yes">Built-in</td>
-              <td class="mid">$29–$79+/mo (+ overages)</td>
-              <td class="no">Quote-only ($$$$)</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
+    </section>
 
-  <section id="quickstart" class="block">
-    <div class="wrap">
-      <div class="sec-head">
-        <h2>Run Free Core Locally</h2>
-        <p>With Git and Node.js 22.13+ installed, run <code>node sentinel.mjs demo</code> to open Free Core’s single-agent demo in Mission Control. It runs locally with zero API keys. Multi-agent fleets are part of Sentinel Guard Pro.</p>
+    <section id="compare" class="block">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>Why not just…?</h2>
+          <p>Keep your agent’s own sandbox on. Sentinel Guard adds the budget, the approvals and the proof, and it only controls what is routed through it.</p>
+        </div>
+        <div class="table-wrap" role="region" aria-label="Feature comparison" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Capability</th>
+                <th scope="col" class="hi">Sentinel Guard</th>
+                <th scope="col">Native Claude / Codex sandbox</th>
+                <th scope="col">Helicone / Portkey / Langfuse</th>
+                <th scope="col">Enterprise MCP suites</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">You control the model credentials</th>
+                <td class="hi yes">✓ Keys go directly to providers</td>
+                <td class="yes">✓ Yes</td>
+                <td class="no">Cloud proxy / self-host ops</td>
+                <td class="no">Cloud / SASE</td>
+              </tr>
+              <tr>
+                <th scope="row">Native Windows support</th>
+                <td class="hi yes">✓ Yes</td>
+                <td class="mid">Weak (WSL2 for Claude)</td>
+                <td class="na">N/A</td>
+                <td class="mid">Varies</td>
+              </tr>
+              <tr>
+                <th scope="row">Shared multi-agent hard USD cap</th>
+                <td class="hi yes">✓ Pro ($29/mo)</td>
+                <td class="no">✗ No</td>
+                <td class="mid">Proxy-level only</td>
+                <td class="no">✗ No</td>
+              </tr>
+              <tr>
+                <th scope="row">MCP SHA-256 rug-pull pinning</th>
+                <td class="hi yes">✓ Pro ($29/mo)</td>
+                <td class="no">✗ No</td>
+                <td class="no">✗ No</td>
+                <td class="mid">Quote-only</td>
+              </tr>
+              <tr>
+                <th scope="row">Git worktree contract + Ed25519 audit</th>
+                <td class="hi yes">✓ Pro ($29/mo)</td>
+                <td class="no">✗ No</td>
+                <td class="no">✗ No</td>
+                <td class="no">✗ No</td>
+              </tr>
+              <tr>
+                <th scope="row">Transparent solo pricing</th>
+                <td class="hi yes">✓ $0 Free Core / $29 Pro</td>
+                <td class="yes">✓ Built-in</td>
+                <td class="mid">$29–$79+/mo (+ overages)</td>
+                <td class="no">Quote-only</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
-      <div class="code-box">
-        <button type="button" id="copy-qs" class="btn copy-top">Copy</button>
-        <pre id="qs-code">git clone https://github.com/runsentinel/sentinel-guard.git
+    </section>
+
+    <section id="quickstart" class="block">
+      <div class="wrap quickstart">
+        <div>
+          <h2>Run Free Core in four commands</h2>
+          <p>With Git and Node.js 22.13+ installed, this opens a single-agent demo in Mission Control on your own machine. It uses a mock provider and zero API keys. Multi-agent fleets are part of Sentinel Guard Pro.</p>
+        </div>
+        <div class="code-box">
+          <div class="code-bar"><span>Terminal</span><button type="button" id="copy-qs" class="btn btn-sm" aria-live="polite">Copy</button></div>
+          <pre id="qs-code" tabindex="0" aria-label="Quickstart commands">git clone https://github.com/runsentinel/sentinel-guard.git
 cd sentinel-guard
 npm ci --ignore-scripts
 node sentinel.mjs demo</pre>
-      </div>
-    </div>
-  </section>
-
-  <section id="pricing" class="block">
-    <div class="wrap">
-      <div class="sec-head">
-        <h2>Flat Control-Plane Pricing. Zero Token Markup.</h2>
-        <p>Start free on one agent with a hard spend cap and kill switch. Upgrade to Sentinel Guard Pro when you run fleets, want automatic savings, or need remote approvals and signed audit archives.</p>
-      </div>
-      <div class="pricing">
-        <div class="tier">
-          <strong>Free Core</strong>
-          <div class="price">$0 <span>/ forever</span></div>
-          <ul>
-            <li>1 agent · hard nanodollar USD spend cap</li>
-            <li>Instant kill switch (cuts model access + process tree)</li>
-            <li>Local file &amp; shell approval gate (<code>sentinel wrap</code>)</li>
-            <li>API keys stay on your machine (OpenAI, Anthropic, Gemini)</li>
-            <li>Local Mission Control dashboard + <code>sentinel cloud link</code></li>
-          </ul>
-          <a href="#quickstart" class="btn">Run Free Core</a>
-        </div>
-
-        <div class="tier featured">
-          <strong class="tier-accent">Sentinel Guard Pro</strong>
-          <div class="price">$29 <span>/ month</span></div>
-          <strong>Founding $15/month (first 10 spots)</strong>
-          <ul>
-            <li>Everything in Free Core</li>
-            <li>Multi-agent fleet caps &amp; auto-routing to cheaper models</li>
-            <li><strong>Savings Receipt</strong> shows how much Sentinel saved you over the last 30 days.</li>
-            <li><strong>Stuck Agent Stopper</strong> pauses agents that keep trying the same failed fix without making progress.</li>
-            <li><strong>Timed Permission Passes</strong> let you approve an action for the next 5 runs or 30 minutes.</li>
-            <li>With <strong>Safe Tool Results</strong>, Sentinel strips unexpected fields from MCP tool outputs before agents see them.</li>
-            <li>14-pattern outbound DLP firewall &amp; MCP tool-change pinning</li>
-            <li>Remote approvals &amp; kill switch (Cloud, Slack, Discord, Telegram, Email)</li>
-            <li>Git worktree contracts, Ed25519 audit archive &amp; morning reports</li>
-            <li>5 connected machines · 5 seats · 90-day archive · 15 policy templates</li>
-          </ul>
-          <a href="#waitlist" class="btn btn-primary">Check Pro Early Access</a>
-        </div>
-
-        <div class="tier">
-          <strong>Team</strong>
-          <div class="price">$99 <span>/ month</span></div>
-          <ul>
-            <li>Everything in Pro</li>
-            <li>25 connected machines · 25 seats with RBAC</li>
-            <li>365-day signed Ed25519 audit archive</li>
-            <li>20 alert channels &amp; 100 shared policy templates</li>
-            <li>Enterprise from $399/mo+</li>
-          </ul>
-          <a href="#waitlist" class="btn">Check Team Early Access</a>
         </div>
       </div>
+    </section>
 
-      <div id="waitlist" class="waitlist">
-        <div class="waitlist-copy">
-          <h3>Sentinel Cloud Early Access</h3>
-          <p id="waitlist-note">Cloud self-serve signup is opening soon — you can run Free Core right now with zero API keys.</p>
+    <section id="break-even" class="block">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>How little waste pays for Pro?</h2>
+          <p>Set what you spend on models each month. The bars show how much of it Pro has to save before it has covered its own price.</p>
         </div>
-        <div id="waitlist-actions" class="waitlist-actions">
-          <a href="#quickstart" class="btn btn-primary">Run Free Core Now</a>
-          <a href="https://github.com/RunSentinel/sentinel-guard" class="btn">View on GitHub</a>
-          <a href="https://github.com/RunSentinel/sentinel-guard/releases" class="btn">Releases</a>
+        <div class="calc">
+          <div class="calc-in">
+            <div class="calc-row"><label for="calc-spend">Monthly model spend</label><strong id="calc-spend-out">$300</strong></div>
+            <div class="slider">
+              <progress id="calc-fill" max="1950" value="250" aria-hidden="true"></progress>
+              <input id="calc-spend" type="range" min="50" max="2000" step="50" value="300" aria-valuetext="$300 per month">
+            </div>
+            <div class="calc-scale" aria-hidden="true"><span>$50</span><span>$2,000</span></div>
+            <div class="presets" role="group" aria-label="Monthly spend presets">
+              <button type="button" class="btn btn-sm" data-spend="100" aria-pressed="false">$100</button>
+              <button type="button" class="btn btn-sm" data-spend="300" aria-pressed="true">$300</button>
+              <button type="button" class="btn btn-sm" data-spend="500" aria-pressed="false">$500</button>
+              <button type="button" class="btn btn-sm" data-spend="1000" aria-pressed="false">$1,000</button>
+            </div>
+          </div>
+          <div class="calc-out" role="status">
+            <div>
+              <p>Waste cut needed to cover <strong>Pro</strong> ($29/mo)</p>
+              <strong id="calc-pro-pct" class="calc-pct">9.7%</strong>
+              <progress id="calc-pro-bar" max="100" value="9.7" aria-hidden="true"></progress>
+            </div>
+            <div>
+              <p>Waste cut needed to cover <strong>Founding Pro</strong> ($15/mo)</p>
+              <strong id="calc-founding-pct" class="calc-pct">5.0%</strong>
+              <progress id="calc-founding-bar" max="100" value="5" aria-hidden="true"></progress>
+            </div>
+          </div>
+          <p class="calc-note">Illustrative break-even math only — actual savings depend on your prompts, models, and workflows.</p>
         </div>
-        <form id="waitlist-form" class="waitlist-form" hidden>
-          <input id="waitlist-email" type="email" required placeholder="you@company.com" aria-label="Email address">
-          <button type="submit" class="btn btn-primary">Join Early Access</button>
-          <div id="waitlist-msg" class="waitlist-msg" role="status" hidden></div>
-        </form>
       </div>
-    </div>
-  </section>
+    </section>
+
+    <section id="pricing" class="block">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>Flat price. <span class="nowrap">Zero token markup.</span></h2>
+          <p>Start free with one agent. Upgrade to Pro when you run a fleet, want automatic savings, or need remote approvals and signed audit archives.</p>
+        </div>
+        <div class="pricing">
+          <div class="tier">
+            <h3>Free Core</h3>
+            <div class="price">$0 <span>/ forever</span></div>
+            <p class="tier-for">One agent on your machine.</p>
+            <a href="#quickstart" class="btn">Run Free Core</a>
+            <ul>
+              <li>Hard USD spend cap, counted in nanodollars</li>
+              <li>Kill switch that cuts model access and the process tree</li>
+              <li>Local file and shell approval gate (<code>sentinel wrap</code>)</li>
+              <li>API keys stay on your machine (OpenAI, Anthropic, Gemini)</li>
+              <li>Local Mission Control dashboard and SQLite history</li>
+              <li>Optional <code>sentinel cloud link</code></li>
+              <li>MIT-licensed source</li>
+            </ul>
+          </div>
+
+          <div class="tier featured">
+            <h3>Sentinel Guard Pro</h3>
+            <div class="price">$29 <span>/ month</span></div>
+            <p class="tier-for"><strong>Founding $15/mo · first 10 spots</strong></p>
+            <a href="#waitlist" class="btn btn-primary">Check Pro Early Access</a>
+            <ul>
+              <li><strong>Savings Receipt</strong> shows how much Sentinel saved you over the last 30 days.</li>
+              <li><strong>Stuck Agent Stopper</strong> pauses agents that keep trying the same failed fix without making progress.</li>
+              <li><strong>Timed Permission Passes</strong> let you approve an action for the next 5 runs or 30 minutes.</li>
+              <li><strong>Safe Tool Results</strong> strips unexpected fields from MCP tool outputs before agents see them.</li>
+            </ul>
+            <p class="tier-plus">Everything in Free Core, and</p>
+            <ul>
+              <li>Multi-agent fleet caps and auto-routing to cheaper models</li>
+              <li>14-pattern outbound DLP and MCP tool-change pinning</li>
+              <li>Remote approvals and kill switch (Cloud, Slack, Discord, Telegram, email)</li>
+              <li>Git worktree contracts, Ed25519 audit archive and morning reports</li>
+              <li>5 connected machines · 5 seats · 90-day archive · 15 policy templates</li>
+            </ul>
+          </div>
+
+          <div class="tier">
+            <h3>Team</h3>
+            <div class="price">$99 <span>/ month</span></div>
+            <p class="tier-for">Shared control for a whole team.</p>
+            <a href="#waitlist" class="btn">Check Team Early Access</a>
+            <ul>
+              <li>Everything in Pro</li>
+              <li>25 connected machines · 25 seats with RBAC</li>
+              <li>365-day signed Ed25519 audit archive</li>
+              <li>20 alert channels and 100 shared policy templates</li>
+            </ul>
+            <p class="tier-plus">Enterprise from $399/mo+</p>
+          </div>
+        </div>
+
+        <div id="waitlist" class="waitlist">
+          <div class="waitlist-copy">
+            <h3>Sentinel Cloud Early Access</h3>
+            <p id="waitlist-note">Cloud signup is opening soon. You can run Free Core right now with zero API keys.</p>
+          </div>
+          <div id="waitlist-actions" class="waitlist-actions">
+            <a href="#quickstart" class="action"><strong>Run Free Core now</strong><span>One mock agent, four commands.</span></a>
+            <a href="https://github.com/runsentinel/sentinel-guard" target="_blank" rel="noopener" class="action"><strong>View on GitHub</strong><span>Read the MIT-licensed source.</span></a>
+            <a href="https://github.com/runsentinel/sentinel-guard/releases" target="_blank" rel="noopener" class="action"><strong>Releases</strong><span>See what changed in each version.</span></a>
+          </div>
+          <form id="waitlist-form" class="waitlist-form" hidden>
+            <input id="waitlist-email" type="email" required autocomplete="email" placeholder="you@company.com" aria-label="Email address">
+            <button type="submit" class="btn btn-primary">Join Early Access</button>
+            <div id="waitlist-msg" class="waitlist-msg" role="status" hidden></div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
 
   <footer>
     <div class="wrap footer-inner">
       <span><strong>Sentinel Guard</strong> · RunSentinel · Overnight Spend Cap &amp; Kill Switch for AI Agents</span>
-      <span><a href="https://github.com/runsentinel/sentinel-guard" target="_blank" rel="noopener" class="footer-link">GitHub Repository →</a></span>
+      <a href="https://github.com/runsentinel/sentinel-guard" target="_blank" rel="noopener">GitHub Repository →</a>
     </div>
   </footer>
 </body>
