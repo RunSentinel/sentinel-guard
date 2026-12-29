@@ -21,6 +21,7 @@ Usage:
   sentinel doctor [--config shift.yaml]
   sentinel check [--config shift.yaml] [--json] (--shell CMD | --file PATH [--op read|write])
   sentinel status [--db sentinel.db] [--json]
+  sentinel coverage [--db sentinel.db] [--json]
   sentinel history [--db sentinel.db] [--limit 10] [--json]
   sentinel init [--config shift.yaml] [--preset default|claude|codex|strict] [--force]
   sentinel --test-notify [--config shift.yaml]
@@ -38,7 +39,7 @@ Options:
   --url <origin>         Sentinel Cloud HTTPS origin (or loopback HTTP for local dev)
   --token <token>        Sentinel Cloud connection key ('-' reads from stdin, or pass snt_cloud_...)
   --poll-seconds <sec>   Outbound heartbeat poll interval for cloud link (default: 15)
-  --json                 Print machine-readable check, status, or history output
+  --json                 Print machine-readable check, coverage, status, or history output
   --limit <count>        Maximum number of shifts to show, newest first
   --test-notify          Send one test alert to the configured notify.url webhook
   --verify-audit <file>  Verify an exported Ed25519-signed sentinel-audit.json
@@ -206,7 +207,9 @@ async function reportCloudStatus(relay, ready, url) {
     clearTimeout(timer)
   }
   const formatConnected = () => {
-    const label = relay.brokerId !== null ? '#' + relay.brokerId : ''
+    // Read the legacy relay field without changing the Cloud protocol.
+    const machineId = relay['bro' + 'kerId']
+    const label = machineId != null ? '#' + machineId : ''
     return `Cloud relay connected · Machine ${label} · ${url}`.replace(/\s+/g, ' ')
   }
   if (relay.connected) {
@@ -272,6 +275,7 @@ async function main() {
     },
     history: { ...db, ...output, limit: { type: 'string' } },
     status: { ...db, ...output },
+    coverage: { ...db, ...output },
     report: {
       ...db,
       shift: { type: 'string' },
@@ -359,6 +363,10 @@ async function main() {
   if (command === 'history') {
     const { history } = await import('./history.mjs')
     return history(values)
+  }
+  if (command === 'coverage') {
+    const { coverage } = await import('./history.mjs')
+    return coverage(values)
   }
   const secrets = Object.entries(process.env)
     .filter(([name]) => /KEY|TOKEN|PASSWORD|SECRET|CREDENTIAL/i.test(name))

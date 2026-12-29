@@ -77,7 +77,7 @@
 
 * { box-sizing: border-box }
 [hidden] { display: none !important }
-html { scroll-padding-top: 64px; -webkit-text-size-adjust: 100% }
+html { background: var(--bg); scroll-padding-top: 64px; -webkit-text-size-adjust: 100% }
 
 body {
   margin: 0;
@@ -463,9 +463,7 @@ input[type="range"]::-moz-range-thumb { box-sizing: border-box; width: 24px; hei
 .tier li::before { content: ""; position: absolute; top: .36em; left: 5px; width: 5px; height: 9px; border: solid var(--mint); border-width: 0 1.75px 1.75px 0; transform: rotate(42deg) }
 .tier li strong { color: var(--text); font-weight: 650 }
 .tier ul:last-child { margin-bottom: 0 }
-.tier-plus { padding-top: 20px; border-top: 1px solid var(--line); font-size: .94rem; font-weight: 600 }
-.tier .tier-plus + ul { margin-top: 13px }
-.tier-plus:last-child { margin-top: auto }
+.tier-plus { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line); font-size: .88rem; color: var(--soft) }
 .tier .btn { width: 100%; margin-top: 22px }
 
 .waitlist { display: flex; flex-wrap: wrap; align-items: center; gap: 22px 40px; margin-top: 16px; padding: 28px }

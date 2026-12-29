@@ -1,5 +1,12 @@
 'use strict'
 
+// Run in the head before the stylesheet and body, even when the saved theme differs from the OS.
+let theme = 'dark'
+try {
+  if (localStorage.getItem('sentinel-site-theme') === 'light') theme = 'light'
+} catch {}
+document.documentElement.dataset.theme = theme
+
 // Optional fallback for deployments without a waitlist endpoint in the page metadata.
 const WAITLIST_ENDPOINT = ''
 // The simulator counts whole cents, so the running total can never drift past the cap.
@@ -7,22 +14,6 @@ const CAP = 1500
 const PASS_USES = 5
 
 const byId = id => document.getElementById(id)
-const statusEl = byId('demo-status')
-const logEl = byId('demo-log')
-const demoChart = byId('demo-chart')
-const themeBtn = byId('site-theme-toggle')
-const video = document.querySelector('.demo-video')
-
-function showDemoFallback() {
-  video.hidden = true
-  byId('demo-unavailable').hidden = false
-  byId('demo').classList.add('unavailable')
-}
-
-video.querySelector('source').addEventListener('error', showDemoFallback)
-video.addEventListener('error', showDemoFallback)
-if (video.error || video.networkState === video.NETWORK_NO_SOURCE) showDemoFallback()
-
 const usd = cents => '$' + (cents / 100).toFixed(2)
 const freshShift = () => ({
   spend: 2,
@@ -41,6 +32,7 @@ function cssVar(name) {
 }
 
 function drawDemoChart() {
+  const demoChart = byId('demo-chart')
   const width = demoChart.clientWidth
   const height = demoChart.clientHeight
   if (!width || !height) return
@@ -123,27 +115,6 @@ function drawDemoChart() {
   }
 }
 
-function applyTheme(light) {
-  document.documentElement.dataset.theme = light ? 'light' : 'dark'
-  themeBtn.textContent = light ? 'Light' : 'Dark'
-  themeBtn.setAttribute('aria-pressed', String(!light))
-  drawDemoChart()
-}
-
-try {
-  applyTheme(localStorage.getItem('sentinel-site-theme') === 'light')
-} catch {
-  applyTheme(false)
-}
-
-themeBtn.addEventListener('click', () => {
-  const nextLight = document.documentElement.dataset.theme !== 'light'
-  applyTheme(nextLight)
-  try {
-    localStorage.setItem('sentinel-site-theme', nextLight ? 'light' : 'dark')
-  } catch {}
-})
-
 function makeLogItem(level, tone, text) {
   const li = document.createElement('li')
   const badge = document.createElement('span')
@@ -157,6 +128,7 @@ function makeLogItem(level, tone, text) {
 
 function updateTerm() {
   const { spend, saved, avoided, blocked, held, passLeft, killed } = shift
+  const statusEl = byId('demo-status')
   statusEl.className = 'term-status' + (killed ? ' killed' : '')
   statusEl.textContent = killed
     ? '■ KILLED · ALL PROXY TOKENS REVOKED'
@@ -173,7 +145,7 @@ function updateTerm() {
 
 function record(level, tone, text) {
   shift.points = [...shift.points, { spend: shift.spend, tone }].slice(-24)
-  logEl.prepend(makeLogItem(level, tone, text))
+  byId('demo-log').prepend(makeLogItem(level, tone, text))
   updateTerm()
 }
 
@@ -239,71 +211,11 @@ const scenarios = {
   }
 }
 
-for (const btn of document.querySelectorAll('[data-demo]')) {
-  btn.addEventListener('click', () => {
-    const { level, tone, cost, run } = scenarios[btn.dataset.demo]
-    if (shift.killed) {
-      logEl.prepend(makeLogItem('REJECTED', 'red', 'HTTP 423 Shift killed — click "Reset shift" to continue demo'))
-    } else if (shift.spend + cost > CAP) {
-      shift.blocked += 1
-      record('CAP', 'red', `HTTP 402 Spend cap: ${usd(cost)} more would pass ${usd(CAP)}, so the call never left`)
-    } else {
-      shift.spend += cost
-      record(level, tone, run())
-    }
-  })
-}
-
-byId('demo-reset').addEventListener('click', () => {
-  shift = freshShift()
-  logEl.replaceChildren(
-    makeLogItem('READY', 'ok', 'Fresh shift started · real keys vaulted · agent token issued')
-  )
-  updateTerm()
-})
-
-const calcSpend = byId('calc-spend')
-const calcPresets = document.querySelectorAll('[data-spend]')
-
-function updateCalc() {
-  const spend = Number(calcSpend.value)
-  const label = '$' + spend.toLocaleString('en-US')
-  byId('calc-spend-out').textContent = label
-  calcSpend.setAttribute('aria-valuetext', label + ' per month')
-  byId('calc-fill').value = spend - Number(calcSpend.min)
-  for (const [id, price] of [['calc-pro', 29], ['calc-founding', 15]]) {
-    const pct = Math.round(price * 1000 / spend) / 10
-    byId(id + '-pct').textContent = pct.toFixed(1) + '%'
-    byId(id + '-bar').value = pct
-  }
-  for (const btn of calcPresets) btn.setAttribute('aria-pressed', String(Number(btn.dataset.spend) === spend))
-}
-
-calcSpend.addEventListener('input', updateCalc)
-for (const btn of calcPresets) {
-  btn.addEventListener('click', () => {
-    calcSpend.value = btn.dataset.spend
-    updateCalc()
-  })
-}
-
-byId('copy-qs').addEventListener('click', async () => {
-  const btn = byId('copy-qs')
-  const code = byId('qs-code')
-  try {
-    await navigator.clipboard.writeText(code.textContent)
-    btn.textContent = 'Copied!'
-  } catch {
-    getSelection().selectAllChildren(code)
-    btn.textContent = 'Selected'
-  }
-  setTimeout(() => { btn.textContent = 'Copy' }, 1500)
-})
-
 function validWaitlistEndpoint(endpoint) {
+  if (typeof endpoint !== 'string' || /[\s\\\u0000-\u001f\u007f]/.test(endpoint)) return false
   try {
     const url = new URL(endpoint)
-    if (url.username || url.password || /[\s\\]/.test(endpoint)) return false
+    if (url.username || url.password || /^[a-z]+:\/\/[^/?#]*@/i.test(endpoint)) return false
     if (url.protocol === 'https:') return /^https:\/\/[^/]/i.test(endpoint)
     return url.protocol === 'http:' && /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:[/?#]|$)/i.test(endpoint)
   } catch {
@@ -311,56 +223,164 @@ function validWaitlistEndpoint(endpoint) {
   }
 }
 
-const endpoint = document.querySelector('meta[name="sentinel-waitlist-endpoint"]')?.content.trim() || WAITLIST_ENDPOINT.trim()
-const waitlistForm = byId('waitlist-form')
-const waitlistNote = byId('waitlist-note')
-const waitlistReady = validWaitlistEndpoint(endpoint)
-if (waitlistReady) {
-  waitlistNote.textContent = 'Join the private Sentinel Cloud waitlist. Your email is never placed in public GitHub issues.'
-  byId('waitlist-actions').hidden = true
-  waitlistForm.hidden = false
-} else if (endpoint) {
-  waitlistNote.textContent = 'Waitlist signup is temporarily unavailable. Please try again later.'
+function initVideo() {
+  const video = document.querySelector('.demo-video')
+
+  function showDemoFallback() {
+    video.hidden = true
+    byId('demo-unavailable').hidden = false
+    byId('demo').classList.add('unavailable')
+  }
+
+  video.querySelector('source').addEventListener('error', showDemoFallback)
+  video.addEventListener('error', showDemoFallback)
+  if (video.error || video.networkState === video.NETWORK_NO_SOURCE) showDemoFallback()
 }
 
-waitlistForm.addEventListener('submit', async event => {
-  event.preventDefault()
-  const input = byId('waitlist-email')
-  if (!waitlistReady || input.disabled) return
-  const email = input.value.trim()
-  const msg = byId('waitlist-msg')
-  const submit = waitlistForm.querySelector('button')
-  input.disabled = submit.disabled = true
-  msg.hidden = false
-  msg.textContent = 'Submitting…'
-  try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ email, source: 'sentinel-landing' }),
-      redirect: 'error',
-      signal: AbortSignal.timeout(8000)
-    })
-    if (response.ok) {
-      const data = await response.json().catch(() => null)
-      if (data?.ok === true && data?.status === 'registered') {
-        msg.textContent = 'Your Sentinel Cloud waitlist request was received.'
-        input.value = ''
-      } else {
-        msg.textContent = 'We couldn’t confirm your signup. Please try again later.'
-      }
-    } else if (response.status === 429) {
-      msg.textContent = 'Too many requests. Please wait a few minutes and try again.'
-    } else {
-      msg.textContent = 'We couldn’t accept your request. Please try again later.'
-    }
-  } catch {
-    msg.textContent = 'We couldn’t confirm your signup. Check your connection and try again.'
-  } finally {
-    input.disabled = submit.disabled = false
+function initTheme() {
+  const themeBtn = byId('site-theme-toggle')
+  function applyTheme(light) {
+    document.documentElement.dataset.theme = light ? 'light' : 'dark'
+    themeBtn.textContent = light ? 'Light' : 'Dark'
+    themeBtn.setAttribute('aria-pressed', String(!light))
+    drawDemoChart()
   }
-})
 
-new ResizeObserver(drawDemoChart).observe(demoChart)
-updateTerm()
-updateCalc()
+  applyTheme(document.documentElement.dataset.theme === 'light')
+
+  themeBtn.addEventListener('click', () => {
+    const nextLight = document.documentElement.dataset.theme !== 'light'
+    applyTheme(nextLight)
+    try {
+      localStorage.setItem('sentinel-site-theme', nextLight ? 'light' : 'dark')
+    } catch {}
+  })
+}
+
+function initSimulator() {
+  const logEl = byId('demo-log')
+  for (const btn of document.querySelectorAll('[data-demo]')) {
+    btn.addEventListener('click', () => {
+      const { level, tone, cost, run } = scenarios[btn.dataset.demo]
+      if (shift.killed) {
+        logEl.prepend(makeLogItem('REJECTED', 'red', 'HTTP 423 Shift killed — click "Reset shift" to continue demo'))
+      } else if (shift.spend + cost > CAP) {
+        shift.blocked += 1
+        record('CAP', 'red', `HTTP 402 Spend cap: ${usd(cost)} more would pass ${usd(CAP)}, so the call never left`)
+      } else {
+        shift.spend += cost
+        record(level, tone, run())
+      }
+    })
+  }
+
+  byId('demo-reset').addEventListener('click', () => {
+    shift = freshShift()
+    logEl.replaceChildren(
+      makeLogItem('READY', 'ok', 'Fresh shift started · real keys vaulted · agent token issued')
+    )
+    updateTerm()
+  })
+  new ResizeObserver(drawDemoChart).observe(byId('demo-chart'))
+  updateTerm()
+}
+
+function initCalculator() {
+  const calcSpend = byId('calc-spend')
+  const calcPresets = document.querySelectorAll('[data-spend]')
+
+  function updateCalc() {
+    const spend = Number(calcSpend.value)
+    const label = '$' + spend.toLocaleString('en-US')
+    byId('calc-spend-out').textContent = label
+    calcSpend.setAttribute('aria-valuetext', label + ' per month')
+    byId('calc-fill').value = spend - Number(calcSpend.min)
+    for (const [id, price] of [['calc-pro', 29], ['calc-founding', 15]]) {
+      const pct = Math.round(price * 1000 / spend) / 10
+      byId(id + '-pct').textContent = pct.toFixed(1) + '%'
+      byId(id + '-bar').value = pct
+    }
+    for (const btn of calcPresets) btn.setAttribute('aria-pressed', String(Number(btn.dataset.spend) === spend))
+  }
+
+  calcSpend.addEventListener('input', updateCalc)
+  for (const btn of calcPresets) {
+    btn.addEventListener('click', () => {
+      calcSpend.value = btn.dataset.spend
+      updateCalc()
+    })
+  }
+  updateCalc()
+}
+
+function initWaitlist() {
+  const endpoint = document.querySelector('meta[name="sentinel-waitlist-endpoint"]')?.content || WAITLIST_ENDPOINT
+  const waitlistForm = byId('waitlist-form')
+  const waitlistNote = byId('waitlist-note')
+  const waitlistReady = validWaitlistEndpoint(endpoint)
+  if (waitlistReady) {
+    waitlistNote.textContent = 'Join the private Sentinel Cloud waitlist. Your email is never placed in public GitHub issues.'
+    byId('waitlist-actions').hidden = true
+    waitlistForm.hidden = false
+  } else if (endpoint) {
+    waitlistNote.textContent = 'Waitlist signup is temporarily unavailable. Please try again later.'
+  }
+
+  waitlistForm.addEventListener('submit', async event => {
+    event.preventDefault()
+    const input = byId('waitlist-email')
+    if (!waitlistReady || input.disabled) return
+    const email = input.value.trim()
+    const msg = byId('waitlist-msg')
+    const submit = waitlistForm.querySelector('button')
+    input.disabled = submit.disabled = true
+    msg.hidden = false
+    msg.textContent = 'Submitting…'
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ email, source: 'sentinel-landing' }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(8000)
+      })
+      if (response.ok) {
+        const data = await response.json().catch(() => null)
+        if (data?.ok === true && data?.status === 'registered') {
+          msg.textContent = 'Your Sentinel Cloud waitlist request was received.'
+          input.value = ''
+        } else {
+          msg.textContent = 'We couldn’t confirm your signup. Please try again later.'
+        }
+      } else if (response.status === 429) {
+        msg.textContent = 'Too many requests. Please wait a few minutes and try again.'
+      } else {
+        msg.textContent = 'We couldn’t accept your request. Please try again later.'
+      }
+    } catch {
+      msg.textContent = 'We couldn’t confirm your signup. Check your connection and try again.'
+    } finally {
+      input.disabled = submit.disabled = false
+    }
+  })
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  initTheme()
+  initVideo()
+  initSimulator()
+  initCalculator()
+  initWaitlist()
+  byId('copy-qs').addEventListener('click', async () => {
+    const btn = byId('copy-qs')
+    const code = byId('qs-code')
+    try {
+      await navigator.clipboard.writeText(code.textContent)
+      btn.textContent = 'Copied!'
+    } catch {
+      getSelection().selectAllChildren(code)
+      btn.textContent = 'Selected'
+    }
+    setTimeout(() => { btn.textContent = 'Copy' }, 1500)
+  })
+})

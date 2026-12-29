@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
   <meta name="sentinel-waitlist-endpoint" content="">
   <title>Sentinel Guard — Overnight Spend Cap &amp; Kill Switch for AI Agents</title>
   <meta name="description" content="Let your coding agents work overnight without giving them a blank check. Free Core gives one agent a hard spend cap, kill switch and local approvals. Sentinel Guard Pro ($29/mo) adds fleets, auto-routing, DLP, MCP pinning and remote approvals.">
+  <script src="site.js"></script>
   <link rel="stylesheet" href="site.css">
-  <script defer src="site.js"></script>
 </head>
 <body>
   <a href="#main" class="skip btn btn-primary">Skip to content</a>
@@ -34,7 +35,7 @@
         <h1>Let your coding agents work overnight. <span class="accent">Without giving them a blank check.</span></h1>
         <div class="hero-main">
           <div>
-            <p class="lead">Sentinel Guard sits between your agent and the model provider. It enforces a hard dollar cap, holds risky commands for your OK, and keeps your real API keys on your machine.</p>
+            <p class="lead">Route model calls through Sentinel Guard to enforce a hard dollar cap and keep your API keys on your machine. Send risky commands for approval before they run.</p>
             <div class="hero-cta">
               <a href="#quickstart" class="btn btn-lg btn-primary">Run Free Local Demo</a>
               <a href="#try" class="btn btn-lg">Try Live Simulator ↓</a>
@@ -43,7 +44,7 @@
           <dl class="editions">
             <div>
               <dt>Free Core <span>$0</span></dt>
-              <dd>One agent, a hard spend cap, a kill switch and a local approval gate with <code>sentinel wrap</code>.</dd>
+              <dd>One agent, a hard spend cap, a kill switch and local approvals for submitted actions.</dd>
             </div>
             <div>
               <dt>Sentinel Guard Pro <span>$29/mo</span></dt>
@@ -209,7 +210,7 @@
       <div class="wrap">
         <div class="sec-head">
           <h2>Built for the hours you aren’t watching</h2>
-          <p>Free Core protects one agent. Pro adds a shared budget for the fleet, fewer interruptions, and a clear record of what happened overnight.</p>
+          <p>Free Core caps one agent’s proxy spend. Pro adds multi-agent caps and a record of what happened overnight. Team shares client budgets across machines.</p>
         </div>
         <div class="cards">
           <article class="card card-lg">
@@ -251,7 +252,7 @@
 
           <article class="card">
             <div class="card-head"><h3>Hard nanodollar caps</h3><span class="tag">Free Core + Pro</span></div>
-            <p>Sentinel Guard reserves each request’s estimated cost in integer nanodollars before it goes out. A request that would pass the cap never leaves. Pro adds one shared cap for the whole fleet.</p>
+            <p>Sentinel Guard reserves each proxied request’s estimated cost in integer nanodollars. If the request would exceed the cap, it stays on your machine. Pro adds one shared cap for the whole fleet.</p>
           </article>
           <article class="card">
             <div class="card-head"><h3>MCP pinning and 14-pattern DLP</h3><span class="tag tag-mint">Pro</span></div>
@@ -343,7 +344,7 @@
       <div class="wrap quickstart">
         <div>
           <h2>Run Free Core in four commands</h2>
-          <p>With Git and Node.js 22.13+ installed, this opens a single-agent demo in Mission Control on your own machine. It uses a mock provider and zero API keys. Multi-agent fleets are part of Sentinel Guard Pro.</p>
+            <p>With Git and Node.js 22.13+ installed, this opens a single-agent demo in Mission Control with a mock provider and zero API keys. Run <code>node sentinel.mjs coverage --db sentinel-demo.db</code> to check what went through Sentinel.</p>
         </div>
         <div class="code-box">
           <div class="code-bar"><span>Terminal</span><button type="button" id="copy-qs" class="btn btn-sm" aria-live="polite">Copy</button></div>
@@ -397,7 +398,7 @@ node sentinel.mjs demo</pre>
       <div class="wrap">
         <div class="sec-head">
           <h2>Flat price. <span class="nowrap">Zero token markup.</span></h2>
-          <p>Start free with one agent. Upgrade to Pro when you run a fleet, want automatic savings, or need remote approvals and signed audit archives.</p>
+          <p>Start free with one agent. Choose Pro for a fleet or Team for shared client budgets and role-based access.</p>
         </div>
         <div class="pricing">
           <div class="tier">
@@ -406,14 +407,15 @@ node sentinel.mjs demo</pre>
             <p class="tier-for">One agent on your machine.</p>
             <a href="#quickstart" class="btn">Run Free Core</a>
             <ul>
-              <li>Hard USD spend cap, counted in nanodollars</li>
-              <li>Kill switch that cuts model access and the process tree</li>
-              <li>Local file and shell approval gate (<code>sentinel wrap</code>)</li>
+              <li>Hard USD spend cap for proxied model calls</li>
+              <li>Kill switch cuts proxy access and signals wrapped processes to stop</li>
+              <li>Local approvals for submitted file and shell actions</li>
               <li>API keys stay on your machine (OpenAI, Anthropic, Gemini)</li>
               <li>Local Mission Control dashboard and SQLite history</li>
               <li>Optional <code>sentinel cloud link</code></li>
               <li>MIT-licensed source</li>
             </ul>
+            <p class="tier-plus"><code>sentinel wrap</code> sets proxy URLs. Direct filesystem and network calls bypass Sentinel.</p>
           </div>
 
           <div class="tier featured">
@@ -422,19 +424,15 @@ node sentinel.mjs demo</pre>
             <p class="tier-for"><strong>Founding $15/mo · first 10 spots</strong></p>
             <a href="#waitlist" class="btn btn-primary">Check Pro Early Access</a>
             <ul>
-              <li><strong>Savings Receipt</strong> shows how much Sentinel saved you over the last 30 days.</li>
-              <li><strong>Stuck Agent Stopper</strong> pauses agents that keep trying the same failed fix without making progress.</li>
-              <li><strong>Timed Permission Passes</strong> let you approve an action for the next 5 runs or 30 minutes.</li>
-              <li><strong>Safe Tool Results</strong> strips unexpected fields from MCP tool outputs before agents see them.</li>
+              <li>Everything in Free Core</li>
+              <li><strong>Multi-agent caps</strong> and auto-routing to cheaper models</li>
+              <li><strong>Context Spend Guard</strong> and opt-in <strong>Pay Once Cache</strong> for repeat requests</li>
+              <li><strong>Savings Receipt</strong> and Stuck Agent Stopper</li>
+              <li>Remote approvals and Timed Permission Passes</li>
+              <li>Safe Tool Results, 14-pattern DLP and MCP pinning</li>
+              <li>Git worktree contracts, morning reports and an Ed25519 audit archive</li>
             </ul>
-            <p class="tier-plus">Everything in Free Core, and</p>
-            <ul>
-              <li>Multi-agent fleet caps and auto-routing to cheaper models</li>
-              <li>14-pattern outbound DLP and MCP tool-change pinning</li>
-              <li>Remote approvals and kill switch (Cloud, Slack, Discord, Telegram, email)</li>
-              <li>Git worktree contracts, Ed25519 audit archive and morning reports</li>
-              <li>5 connected machines · 5 seats · 90-day archive · 15 policy templates</li>
-            </ul>
+            <p class="tier-plus">5 machines · 5 seats · 90-day archive · 15 policy templates</p>
           </div>
 
           <div class="tier">
@@ -444,9 +442,12 @@ node sentinel.mjs demo</pre>
             <a href="#waitlist" class="btn">Check Team Early Access</a>
             <ul>
               <li>Everything in Pro</li>
-              <li>25 connected machines · 25 seats with RBAC</li>
-              <li>365-day signed Ed25519 audit archive</li>
-              <li>20 alert channels and 100 shared policy templates</li>
+              <li><strong>Client Budget Envelopes</strong> shared across machines</li>
+              <li><strong>Policy Proof</strong> and <strong>Private Data Lock</strong></li>
+              <li>Private Cloud Mode</li>
+              <li>25 machines · 25 seats with RBAC</li>
+              <li>365-day signed archive</li>
+              <li>100 policy templates and 20 alert channels</li>
             </ul>
             <p class="tier-plus">Enterprise from $399/mo+</p>
           </div>

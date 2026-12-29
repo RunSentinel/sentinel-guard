@@ -1354,9 +1354,20 @@ function render() {
   const cloudBadge = byId('badge-cloud')
   if (cloudBadge) {
     cloudBadge.hidden = !state.cloudEnabled
-    cloudBadge.textContent = state.cloudBrokerId !== null && state.cloudBrokerId !== undefined
-      ? 'Cloud · #' + state.cloudBrokerId
+    cloudBadge.textContent = state.cloudMachineId != null
+      ? 'Cloud · #' + state.cloudMachineId
       : 'Cloud'
+  }
+  byId('coverage').hidden = !state.coverage
+  if (state.coverage) {
+    const { wrapping, hookObserved } = state.coverage
+    set('coverage-pill', (wrapping ? 'Wrap + proxy' : 'Proxy') + ' · ' + (hookObserved ? 'hook check seen' : 'no hook checks seen'))
+    set('coverage-observed', `${wrapping ? 'Launched with sentinel wrap' : 'Started without sentinel wrap'}. ${requests} model requests this shift. Hook installation is unverified.`)
+  }
+  byId('savings-preview').hidden = !state.savingsPreview
+  if (state.savingsPreview) {
+    set('preview-message', state.savingsPreview.message)
+    set('preview-note', state.savingsPreview.note)
   }
   const mcpCount = state.mcpServers?.length ?? 0
   byId('badge-mcp').hidden = !mcpCount
@@ -1626,7 +1637,6 @@ function renderRulesDrawer() {
     const cards = [
       ['Approval gate', policies.ask ? 'Enabled' : 'Disabled'],
       ['Loop breaker', policies.loop ? 'Enabled' : 'Disabled'],
-      ['Cheap routing', policies.routing ? 'Enabled' : 'Disabled'],
       ['Auto-routing', 'Pro only'],
       ['Repeat limit', String(g.repeatLimit ?? '—')],
       ['Approval TTL', (g.approvalSeconds ?? '—') + 's']
@@ -2002,7 +2012,6 @@ function buildPaletteCommands() {
     cmds.push({ label: 'Extend shift +2 hours', group: 'Shift', run: () => extendShift(120) })
     cmds.push({ label: `Toggle approval gate (${state.policies?.ask ? 'on' : 'off'})`, group: 'Guardrails', run: () => admin({ action: 'toggle', key: 'ask' }) })
     cmds.push({ label: `Toggle retry loop breaker (${state.policies?.loop ? 'on' : 'off'})`, group: 'Guardrails', run: () => admin({ action: 'toggle', key: 'loop' }) })
-    cmds.push({ label: `Toggle cheap model routing (${state.policies?.routing ? 'on' : 'off'})`, group: 'Guardrails', run: () => admin({ action: 'toggle', key: 'routing' }) })
   }
 
   cmds.push(
@@ -2060,7 +2069,6 @@ function buildPaletteCommands() {
       ['stream', 'Stream /v1/responses + tools'],
       ['risky', 'Trigger approval gate'],
       ['injection', 'Prompt injection (.env)'],
-      ['route', 'Heavy heartbeat auto-route'],
       ['loop', 'Runaway retry loop'],
       ['rate_limit', 'Upstream 429 rate limit'],
       ['mcp_rugpull', 'MCP schema rug-pull'],
@@ -2271,10 +2279,10 @@ async function connect() {
     if (!response.ok) throw new Error()
   }
   const stream = new EventSource('/events')
-  stream.onerror = () => {
+  stream.addEventListener('error', () => {
     connection(false)
     if (stream.readyState === EventSource.CLOSED) sessionError()
-  }
+  })
   stream.addEventListener('state', event => {
     state = JSON.parse(event.data)
     connection(true)

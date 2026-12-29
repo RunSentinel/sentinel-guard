@@ -12,8 +12,8 @@
 | --- | :---: | :---: |
 | Agents per shift | 1 agent | Multi-agent fleet caps |
 | Hard nanodollar USD spend cap | ✓ | ✓ |
-| Instant kill switch (cuts model access + process tree) | ✓ | ✓ |
-| Local file & shell approval gate (`sentinel wrap`) | ✓ | ✓ |
+| Kill switch (cuts proxy access and signals wrapped processes to stop) | ✓ | ✓ |
+| Local approvals for submitted file and shell actions | ✓ | ✓ |
 | API keys stay on your machine (OpenAI, Anthropic, Gemini) | ✓ | ✓ |
 | Local Mission Control dashboard & SQLite history | ✓ | ✓ |
 | Optional Sentinel Cloud link (`sentinel cloud link`) | ✓ | ✓ |
@@ -58,6 +58,7 @@ sentinel init [--config shift.yaml] [--preset default|claude|codex|strict] [--fo
 sentinel doctor [--config shift.yaml]
 sentinel check [--config shift.yaml] [--json] (--shell CMD | --file PATH [--op read|write])
 sentinel status [--db sentinel.db] [--json]
+sentinel coverage [--db sentinel.db] [--json]
 sentinel history [--db sentinel.db] [--limit 10] [--json]
 sentinel cloud link --url <origin> --token - [--poll-seconds 15]
 sentinel cloud status [--json]
@@ -65,6 +66,8 @@ sentinel cloud unlink
 sentinel --test-notify [--config shift.yaml]
 sentinel --verify-audit sentinel-audit.json --public-key shift.pem
 ```
+
+`sentinel coverage` reports local proxy settings and the last recorded shift. For the demo, use `sentinel coverage --db sentinel-demo.db`. The cap applies to model calls through the proxy. File and shell checks require explicit submissions. Direct filesystem and network calls bypass Sentinel even under `sentinel wrap`.
 
 When linking to Sentinel Cloud, pass `--token -` to paste your **connection key** privately without storing it in shell history.
 

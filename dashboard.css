@@ -318,6 +318,13 @@ header[data-mode="frozen"] { border-bottom-color: var(--amber) }
 /* Mission Bar */
 .title { justify-content: space-between; margin: 18px 0 14px; gap: 14px }
 .title-main { min-width: 0 }
+.mission-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
+#coverage { color: var(--muted); font-size: .82rem; max-width: 62ch }
+#coverage[open] { flex-basis: 100% }
+#coverage-pill { cursor: pointer; border-radius: 999px; width: fit-content; padding: 4px 10px; white-space: normal }
+#coverage p, #savings-preview p { margin-top: 6px }
+#savings-preview { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; font-size: .85rem }
+#savings-preview small { display: block; margin-top: 4px }
 h1, h2, h3, p { margin: 0 }
 h1 { font-size: clamp(1.45rem, 2.5vw, 2rem); letter-spacing: -.045em; font-weight: 700; line-height: 1.12 }
 h2 { font-size: 1rem; letter-spacing: -.02em; font-weight: 650 }

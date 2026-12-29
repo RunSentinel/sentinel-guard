@@ -26,7 +26,7 @@
 3. Redeploy Pages and check that the form replaces the three fallback links. Submit a test address you control. Check that the request goes directly to the HTTPS endpoint without a redirect. The address belongs only in the JSON body, for example `{"email":"tester@example.com","source":"sentinel-landing"}`. Never put it in a URL or a public GitHub issue.
 4. Verify that a 2xx response with `{"ok":true,"status":"registered"}` confirms receipt without promising an email. A 429 asks the visitor to retry later. Other failures and the eight-second timeout leave the address available for a retry.
 
-The trimmed meta value takes precedence over the `WAITLIST_ENDPOINT` fallback in `docs/site.js`. Keep both empty to disable signup. For local testing, HTTP is accepted only on `127.0.0.1` or `localhost`.
+The meta value takes precedence over the `WAITLIST_ENDPOINT` fallback in `docs/site.js`. Whitespace anywhere in the URL disables signup. Keep both empty to disable signup. For local testing, HTTP is accepted only on `127.0.0.1` or `localhost`.
 
 ## Recording guide
 

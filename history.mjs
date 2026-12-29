@@ -1,6 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { check } from './policy.mjs'
 import { LedgerStore } from './store.mjs'
+import { shiftEvidence, savingsPreview } from './coverage.mjs'
 
 const TOKEN_PATTERN = /\bsnt_(?:live|ui|hook|cookie)_[\w-]+\b/g
 
@@ -86,21 +87,57 @@ export async function history({ db = 'sentinel.db', limit = '10', json }) {
   for (const line of formatTable(rows, 3)) console.log(line)
 }
 
-export async function status({ db = 'sentinel.db', json = false } = {}, secrets = []) {
+async function latestShift(db) {
   const store = await openReadOnly(db)
-  if (!store) {
-    console.log(json ? 'null' : 'No ledger found at ' + db + '. Run a shift with --db to record status.')
-    return
-  }
-  let shift
+  if (!store) return { shift: null, reason: 'No ledger found at ' + db + '. Run a shift with --db to record status.' }
   try {
     const [latest] = store.listShifts(1)
-    shift = latest ? store.getShift(latest.id) : null
+    return latest ? { shift: store.getShift(latest.id) } : { shift: null, reason: 'No shifts recorded yet.' }
   } finally {
     store.close()
   }
+}
+
+export async function coverage({ db = 'sentinel.db', json = false } = {}) {
+  const { shift } = await latestShift(db)
+  const env = process.env
+  const sentinelEnvPresent = Boolean(env.SENTINEL_URL && env.SENTINEL_TOKEN)
+  const loopbackBases = ['OPENAI_BASE_URL', 'ANTHROPIC_BASE_URL', 'GEMINI_API_BASE'].filter(name => {
+    const url = URL.parse(env[name])
+    return url && ['http:', 'https:'].includes(url.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+  })
+  const { launch, source, hookObserved } = shiftEvidence(shift?.events ?? [])
+  const lastShift = shift && { launch, source, hookObserved, mode: shift.mode, requests: shift.requests }
+  const scope = [
+    'Local settings and ledger history cannot verify a running wrapper, installed hooks or proxy connectivity.',
+    'sentinel wrap supplies proxy URLs and an agent token. Clients must use the proxy URL for the hard spend cap and kill switch to cover model requests.',
+    'Only explicit /guard, /action or /hook submissions get file and shell policy checks. The sentinel hook CLI requires Pro.',
+    'Direct filesystem, shell and network calls bypass Sentinel, including direct provider calls from wrapped programs.'
+  ]
+  if (json) {
+    console.log(JSON.stringify({ sentinelEnvPresent, loopbackBases, lastShift, scope }, null, 2))
+    return
+  }
+  console.log('Free Core coverage · local observations only')
+  console.log(`This environment · Sentinel URL and token ${sentinelEnvPresent ? 'present' : 'not both present'}`)
+  console.log('Provider settings pointing to loopback · ' + (loopbackBases.join(', ') || 'none detected'))
+  console.log(lastShift
+    ? `Last recorded shift · launch: ${lastShift.launch} · source: ${lastShift.source} · ${lastShift.mode} · ${lastShift.requests} model requests · hook check ${lastShift.hookObserved ? 'observed' : 'not recorded'}`
+    : 'No recorded shift. Wrap and hook activity unknown.')
+  for (const line of scope) console.log(line)
+}
+
+function printPreview(preview) {
+  console.log('\nPotential Pro Savings Preview')
+  console.log(preview.message)
+  console.log(preview.note)
+}
+
+export async function status({ db = 'sentinel.db', json = false } = {}, secrets = []) {
+  const { shift, reason } = await latestShift(db)
   if (!shift) {
-    console.log(json ? 'null' : 'No shifts recorded yet.')
+    console.log(json ? 'null' : reason)
+    if (!json) printPreview(savingsPreview(shiftEvidence([])))
     return
   }
 
@@ -188,6 +225,7 @@ export async function status({ db = 'sentinel.db', json = false } = {}, secrets 
     burnRatePerHour,
     projectedRunwayMs,
     pendingApprovals,
+    savingsPreview: savingsPreview(shiftEvidence(events)),
     agents,
     ...(models !== undefined && { models }),
     lastEvent
@@ -229,4 +267,5 @@ export async function status({ db = 'sentinel.db', json = false } = {}, secrets 
   } else {
     console.log('Last event: none')
   }
+  printPreview(snapshot.savingsPreview)
 }

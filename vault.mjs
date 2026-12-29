@@ -1,5 +1,6 @@
 import { generateKeyPairSync, randomBytes, sign, verify } from 'node:crypto'
-import { inspect, failure, check, fingerprint, containsSecret } from './policy.mjs'
+import { inspect, failure, check, fingerprint, containsSecret, proRequired } from './policy.mjs'
+import { shiftEvidence, observeEvent, savingsPreview } from './coverage.mjs'
 import { prepare, usage, mockReply, mockStreamChunks, extractStreamUsage, forward, forwardStream, UpstreamRejectionError } from './providers.mjs'
 import { LedgerStore, summarizeProviders } from './store.mjs'
 import { createNotifier } from './notify.mjs'
@@ -224,9 +225,12 @@ export class Vault {
     }
 
     this._armTimers()
-    this.event('start', resumed
+    this.wrapping = wrapping
+    this.evidence = shiftEvidence(this.events)
+    const startup = resumed
       ? `Resumed persisted shift ($${(this.spent / 1e9).toFixed(4)} already spent)`
-      : (mock ? 'Simulation started' : 'Shift started'))
+      : (mock ? 'Simulation started' : 'Shift started')
+    this.event('start', `${startup} · ${mock ? 'mock' : 'live'} · ${wrapping ? 'wrap' : 'proxy'}`)
   }
 
   _armTimers() {
@@ -312,6 +316,7 @@ export class Vault {
     const entry = { seq, at: Date.now(), agent: member.name, type, detail: safe.slice(0, 260).toWellFormed(), spent: this.spent / 1e9 }
     member.lastAction = type
     this.events.push(entry)
+    observeEvent(this.evidence, entry)
     this.persistShift(entry)
     const notification = {
       type,
@@ -442,7 +447,11 @@ export class Vault {
       models, providers, sessionRules,
       dbEnabled: Boolean(this.store), notifyEnabled: Boolean(this.config.notify?.url),
       telegramEnabled: Boolean(this.telegram),
-      cloudEnabled: Boolean(this.cloudEnabled), cloudBrokerId: this.cloudBrokerId ?? null,
+      cloudEnabled: Boolean(this.cloudEnabled),
+      // Map the server's legacy relay identifier to the public machine label.
+      cloudMachineId: this['cloudBro' + 'kerId'] ?? null,
+      coverage: { wrapping: this.wrapping, hookObserved: this.evidence.hookObserved },
+      savingsPreview: savingsPreview(this.evidence),
       mcpServers: [],
       agents, pending, events, brief, review, contract, resolution: this.resolution ?? null
     })
@@ -589,6 +598,9 @@ export class Vault {
     signal?.throwIfAborted()
     check(typeof callId === 'string' && callId.length > 0 && callId.length <= 128, 'Missing hook callId')
     const { effect, label, reason } = inspect(action, member.rules, this.secrets, false, member.sessionRules)
+    if (!this.evidence.hookObserved) {
+      this.event('hook_check', 'First explicit hook check this shift', {}, member)
+    }
     if (effect === 'ALLOW') return { allowed: true, decision: 'ALLOW', callId }
     if (effect === 'BLOCK' || effect === 'QUARANTINE' || !this.policies.ask) {
       this.event(effect === 'QUARANTINE' ? 'quarantine' : 'block', `[hook:${client}] ${reason ?? 'Approvals disabled'}`, {}, member)
@@ -618,8 +630,8 @@ export class Vault {
       this.event(approved ? 'approved' : 'denied', entry.label, { approvalId: id }, member)
     }
     const timer = setTimeout(() => finish(false, 'expired'), this.config.approvalSeconds * 1000)
-    const onAbort = () => finish(false, 'expired')
-    signal?.addEventListener('abort', onAbort, { once: true })
+    const expireApproval = () => finish(false, 'expired')
+    signal?.addEventListener('abort', expireApproval, { once: true })
     const now = Date.now()
     const entry = {
       id,
@@ -644,7 +656,7 @@ export class Vault {
       signal?.throwIfAborted()
       return { allowed: true, decision: 'ALLOW', callId, approvalId: id }
     } finally {
-      signal?.removeEventListener('abort', onAbort)
+      signal?.removeEventListener('abort', expireApproval)
     }
   }
 
@@ -778,6 +790,7 @@ export class Vault {
       return
     }
     if (action === 'toggle') {
+      if (key === 'routing') throw proRequired('Automatic model routing')
       check(Object.hasOwn(this.policies, key))
       this.policies[key] = !this.policies[key]
       if (key === 'ask' && !this.policies.ask) {

@@ -31,7 +31,15 @@
   <main class="wrap">
     <div class="title">
       <div class="title-main">
-        <h1>Mission control</h1>
+        <div class="mission-heading">
+          <h1>Mission control</h1>
+          <details id="coverage" hidden>
+            <summary class="badge" id="coverage-pill">Coverage</summary>
+            <p id="coverage-observed"></p>
+            <p>Only model calls through the proxy use the spend cap and kill switch. File and shell checks require explicit submissions to <code>/guard</code>, <code>/action</code> or <code>/hook</code>. The hook CLI requires Pro.</p>
+            <p>Direct filesystem, shell and network calls bypass Sentinel, even under <code>sentinel wrap</code>.</p>
+          </details>
+        </div>
         <div class="shift">
           <strong id="mode"><span class="status-dot" aria-hidden="true"></span><span id="mode-text">Waiting</span></strong>
           <span id="agent"></span>
@@ -62,7 +70,6 @@
             <button type="button" data-sim="stream">Stream /v1/responses + tools</button>
             <button type="button" data-sim="risky" class="sim-warn">Trigger approval gate</button>
             <button type="button" data-sim="injection" class="sim-danger">Prompt injection (.env)</button>
-            <button type="button" data-sim="route">Heavy heartbeat auto-route</button>
             <button type="button" data-sim="loop" class="sim-danger">Runaway retry loop</button>
             <button type="button" data-sim="rate_limit" class="sim-warn">Upstream 429 rate limit</button>
             <button type="button" data-sim="mcp_rugpull" class="sim-danger">MCP schema rug-pull</button>
@@ -131,6 +138,12 @@
           <div class="stat-tile"><span>Saved</span><strong id="saved" class="stat-mint">$0.00</strong></div>
         </div>
 
+        <aside id="savings-preview" hidden aria-labelledby="preview-title">
+          <h3 id="preview-title">Potential Pro Savings Preview</h3>
+          <p id="preview-message"></p>
+          <small id="preview-note"></small>
+        </aside>
+
         <div id="model-breakdown" class="model-breakdown" hidden>
           <div class="subhead">
             <h3>Spend by model</h3>
@@ -150,7 +163,7 @@
         <div class="empty" id="clear" hidden>
           <span aria-hidden="true">✓</span>
           <strong>Queue clear</strong>
-          <small>High-risk writes pause here for 1-click sign-off</small>
+          <small>Submitted actions that need approval appear here</small>
         </div>
         <div id="session-allows" class="session-allows" hidden>
           <div class="subhead">
@@ -203,7 +216,7 @@
           <div class="option">
             <div>
               <strong>Approval gate</strong>
-              <small>Hold high-risk shell, file &amp; MCP writes</small>
+              <small>Review submitted shell and file actions</small>
             </div>
             <button type="button" disabled role="switch" aria-label="Approval gate" data-key="ask"></button>
           </div>
@@ -219,7 +232,7 @@
               <strong>Cheap model routing</strong>
               <small>Auto-downgrade heavy heartbeat polls</small>
             </div>
-            <button type="button" disabled role="switch" aria-label="Cheap model routing" data-key="routing"></button>
+            <span class="badge">Pro only</span>
           </div>
         </section>
 
