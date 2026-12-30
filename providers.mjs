@@ -2,42 +2,53 @@ import { check, failure } from './policy.mjs'
 
 // Default pricing in integer nanodollars per token (USD per 1M tokens * 1000).
 // Users can extend or override any model via `models:` in shift.yaml.
+// Tuple shape: [provider, input, output, fallback, cacheRead, cacheCreate].
 export const DEFAULT_MODELS = {
-  'gpt-4.1': ['openai', 2000, 8000, 'gpt-4.1-mini'],
-  'gpt-4.1-mini': ['openai', 400, 1600],
-  'gpt-4o': ['openai', 2500, 10000, 'gpt-4o-mini'],
-  'gpt-4o-mini': ['openai', 150, 600],
-  'gpt-5': ['openai', 1250, 10000, 'gpt-5-mini'],
-  'gpt-5.1': ['openai', 1250, 10000, 'gpt-5-mini'],
-  'gpt-5.2': ['openai', 1750, 14000, 'gpt-5-mini'],
-  'gpt-5-mini': ['openai', 250, 2000],
-  'o3': ['openai', 2000, 8000, 'o4-mini'],
-  'o4-mini': ['openai', 1100, 4400],
-  'claude-sonnet-5': ['anthropic', 2000, 10000, 'claude-haiku-4-5-20251001'],
-  'claude-sonnet-4-6': ['anthropic', 3000, 15000, 'claude-haiku-4-5-20251001'],
-  'claude-sonnet-4-5': ['anthropic', 3000, 15000, 'claude-haiku-4-5-20251001'],
-  'claude-opus-4-6': ['anthropic', 5000, 25000, 'claude-sonnet-4-6'],
-  'claude-opus-4-5': ['anthropic', 5000, 25000, 'claude-sonnet-4-5'],
-  'claude-haiku-4-5': ['anthropic', 1000, 5000],
-  'claude-haiku-4-5-20251001': ['anthropic', 1000, 5000],
-  'gemini-2.5-pro': ['gemini', 1250, 10000, 'gemini-2.5-flash'],
-  'gemini-2.5-flash': ['gemini', 300, 2500, 'gemini-3.1-flash-lite'],
-  'gemini-3.5-flash-lite': ['gemini', 300, 2500, 'gemini-3.1-flash-lite'],
-  'gemini-3.1-flash-lite': ['gemini', 250, 1500]
+  'gpt-4.1': ['openai', 2000, 8000, 'gpt-4.1-mini', 500, 2000],
+  'gpt-4.1-mini': ['openai', 400, 1600, undefined, 100, 400],
+  'gpt-4o': ['openai', 2500, 10000, 'gpt-4o-mini', 1250, 2500],
+  'gpt-4o-mini': ['openai', 150, 600, undefined, 75, 150],
+  'gpt-5': ['openai', 1250, 10000, 'gpt-5-mini', 125, 1250],
+  'gpt-5.1': ['openai', 1250, 10000, 'gpt-5-mini', 125, 1250],
+  'gpt-5.2': ['openai', 1750, 14000, 'gpt-5-mini', 175, 1750],
+  'gpt-5-mini': ['openai', 250, 2000, undefined, 25, 250],
+  'o3': ['openai', 2000, 8000, 'o4-mini', 500, 2000],
+  'o4-mini': ['openai', 1100, 4400, undefined, 275, 1100],
+  'claude-sonnet-5': ['anthropic', 2000, 10000, 'claude-haiku-4-5-20251001', 200, 2500],
+  'claude-sonnet-4-6': ['anthropic', 3000, 15000, 'claude-haiku-4-5-20251001', 300, 3750],
+  'claude-sonnet-4-5': ['anthropic', 3000, 15000, 'claude-haiku-4-5-20251001', 300, 3750],
+  'claude-opus-4-6': ['anthropic', 5000, 25000, 'claude-sonnet-4-6', 500, 6250],
+  'claude-opus-4-5': ['anthropic', 5000, 25000, 'claude-sonnet-4-5', 500, 6250],
+  'claude-haiku-4-5': ['anthropic', 1000, 5000, undefined, 100, 1250],
+  'claude-haiku-4-5-20251001': ['anthropic', 1000, 5000, undefined, 100, 1250],
+  'gemini-2.5-pro': ['gemini', 1250, 10000, 'gemini-2.5-flash', 313, 1250],
+  'gemini-2.5-flash': ['gemini', 300, 2500, 'gemini-3.1-flash-lite', 75, 300],
+  'gemini-3.5-flash-lite': ['gemini', 300, 2500, 'gemini-3.1-flash-lite', 75, 300],
+  'gemini-3.1-flash-lite': ['gemini', 250, 1500, undefined, 63, 250]
 }
 
 export const models = DEFAULT_MODELS
+
+export function cacheRates(spec) {
+  const [provider, input, , , cacheRead, cacheCreate] = spec
+  const readFactor = { anthropic: 0.1, openai: 0.5, gemini: 0.25 }[provider] ?? 1
+  return {
+    cacheRead: cacheRead ?? Math.round(input * readFactor),
+    cacheCreate: cacheCreate ?? (provider === 'anthropic' ? Math.round(input * 1.25) : input)
+  }
+}
 
 export function resolveModels(custom) {
   if (!custom) return DEFAULT_MODELS
   const merged = { ...DEFAULT_MODELS }
   for (const [name, spec] of Object.entries(custom)) {
-    merged[name] = [
-      spec.provider,
-      Math.round(spec.input * 1000),
-      Math.round(spec.output * 1000),
-      ...(spec.fallback ? [spec.fallback] : [])
-    ]
+    const input = Math.round(spec.input * 1000)
+    const output = Math.round(spec.output * 1000)
+    const fallback = spec.fallback
+    const cacheRead = spec.cacheRead === undefined ? undefined : Math.round(spec.cacheRead * 1000)
+    const cacheCreate = spec.cacheCreate === undefined ? undefined : Math.round(spec.cacheCreate * 1000)
+    const resolved = cacheRates([spec.provider, input, output, fallback, cacheRead, cacheCreate])
+    merged[name] = [spec.provider, input, output, fallback, resolved.cacheRead, resolved.cacheCreate]
   }
   return merged
 }
@@ -149,22 +160,34 @@ export function prepare(path, body, routing, routeBytes, customModels, passthrou
   const model = requested
   const [, input, output] = resolved.spec
   const [, reqInput, reqOutput] = resolved.spec
+  const { cacheRead: cacheReadRate, cacheCreate: cacheCreateRate } = cacheRates(resolved.spec)
 
-  let payload = geminiMatch ? body : { ...body, model }
-  if (kind === 'chat' && stream) {
-    payload = { ...payload, stream_options: { ...(body.stream_options ?? {}), include_usage: true } }
+  let payload
+  if (kind === 'gemini') {
+    payload = { ...body, generationConfig: { ...(body.generationConfig ?? {}), maxOutputTokens: limit } }
+  } else if (kind === 'responses') {
+    payload = { ...body, model, max_output_tokens: limit }
+  } else if (kind === 'anthropic') {
+    payload = { ...body, model, max_tokens: limit }
+  } else {
+    payload = { ...body, model }
+    if (body.max_tokens !== undefined) payload.max_tokens = limit
+    else payload.max_completion_tokens = limit
+    if (stream) {
+      payload.stream_options = { ...(body.stream_options ?? {}), include_usage: true }
+    }
   }
   const target = geminiMatch
     ? `/v1beta/models/${model}:${stream ? 'streamGenerateContent?alt=sse' : 'generateContent'}`
     : path
 
   const inputBound = bytes * 2 + 2048
-  // Anthropic cache creation settles at 1.25x input rate; reserve worst-case supported charge.
-  const inputMultiplier = provider === 'anthropic' ? 1.25 : 1
-  const reserve = Math.ceil(inputBound * input * inputMultiplier) + limit * output
+  // Reserve worst-case supported input rate (e.g. Anthropic cache creation at 1.25x input).
+  const worstInput = Math.max(input, cacheReadRate, cacheCreateRate)
+  const reserve = Math.ceil(inputBound * worstInput) + limit * output
   return {
     provider, kind, model, requested, stream, payload, target, limit, bytes,
-    inputBound, input, output, reserve,
+    inputBound, input, output, cacheReadRate, cacheCreateRate, reserve,
     requestedRates: [reqInput, reqOutput],
     passthroughHeaders: extractSafeHeaders(provider, passthroughHeaders)
   }
@@ -172,6 +195,9 @@ export function prepare(path, body, routing, routeBytes, customModels, passthrou
 
 export function usage(request, result) {
   const { provider, kind, inputBound, limit, input, output } = request
+  const { cacheRead: cacheReadRate, cacheCreate: cacheCreateRate } = cacheRates([
+    provider, input, output, undefined, request.cacheReadRate, request.cacheCreateRate
+  ])
   const data = provider === 'gemini' ? result?.usageMetadata : result?.usage
   check(data && typeof data === 'object', 'Missing usage metadata')
 
@@ -184,12 +210,10 @@ export function usage(request, result) {
     prompt = data.input_tokens
     completion = data.output_tokens
     cacheRead = data.input_tokens_details?.cached_tokens ?? 0
-    prompt = Math.max(0, prompt - cacheRead)
   } else if (provider === 'openai') {
     prompt = data.prompt_tokens
     completion = data.completion_tokens
     cacheRead = data.prompt_tokens_details?.cached_tokens ?? 0
-    prompt = Math.max(0, prompt - cacheRead)
   } else if (provider === 'anthropic') {
     prompt = data.input_tokens
     completion = data.output_tokens
@@ -198,6 +222,12 @@ export function usage(request, result) {
   } else {
     prompt = data.promptTokenCount
     completion = data.totalTokenCount - prompt
+    cacheRead = data.cachedContentTokenCount ?? 0
+  }
+
+  if (provider !== 'anthropic') {
+    check(Number.isSafeInteger(prompt) && Number.isSafeInteger(cacheRead) && cacheRead >= 0 && prompt >= cacheRead, 'Out-of-range usage')
+    prompt -= cacheRead
   }
 
   const totalInput = prompt + cacheCreate + cacheRead
@@ -212,8 +242,8 @@ export function usage(request, result) {
 
   const cost =
     prompt * input +
-    Math.round(cacheCreate * input * 1.25) +
-    Math.round(cacheRead * input * 0.1) +
+    cacheCreate * cacheCreateRate +
+    cacheRead * cacheReadRate +
     completion * output
 
   return { tokens: totalInput + completion, prompt: totalInput, completion, cacheRead, cacheCreate, cost }

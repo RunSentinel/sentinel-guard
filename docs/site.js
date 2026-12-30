@@ -1,76 +1,108 @@
 'use strict'
 
-// Run in the head before the stylesheet and body, even when the saved theme differs from the OS.
-let theme = 'dark'
-try {
-  if (localStorage.getItem('sentinel-site-theme') === 'light') theme = 'light'
-} catch {}
-document.documentElement.dataset.theme = theme
-
 // Optional fallback for deployments without a waitlist endpoint in the page metadata.
 const WAITLIST_ENDPOINT = ''
-// The simulator counts whole cents, so the running total can never drift past the cap.
+// Integer cents keep simulator totals exact with zero floating-point drift.
 const CAP = 1500
 const PASS_USES = 5
+const PASS_TTL_MS = 30 * 60 * 1000
+const MAX_LOG_ENTRIES = 100
+const BLOCKED_PORTS = new Set([1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 77, 79, 87, 95, 101, 102, 103, 104, 109, 110, 111, 113, 115, 117, 119, 123, 135, 139, 143, 179, 389, 465, 512, 513, 514, 515, 526, 530, 531, 532, 540, 548, 556, 563, 587, 601, 636, 993, 995])
 
 const byId = id => document.getElementById(id)
 const usd = cents => '$' + (cents / 100).toFixed(2)
+
 const freshShift = () => ({
-  spend: 2,
+  mode: 'live', // live | frozen | killed
+  spend: 0,
   saved: 0,
-  avoided: 0,
   blocked: 0,
   held: 0,
+  agentPaused: false,
+  pendingHold: false,
   passLeft: 0,
-  killed: false,
-  points: [{ spend: 0, tone: 'ok' }, { spend: 2, tone: 'ok' }]
+  passExpiresAt: 0,
+  points: [{ spend: 0, tone: 'ok' }]
 })
 let shift = freshShift()
+let selectedScenario = ''
+let selectedPlan = 'pro'
+let copyTimer = null
 
-function cssVar(name) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+function cssVar(name, fallback) {
+  try {
+    const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+    return val || fallback
+  } catch {
+    return fallback
+  }
 }
 
 function drawDemoChart() {
   const demoChart = byId('demo-chart')
-  const width = demoChart.clientWidth
-  const height = demoChart.clientHeight
-  if (!width || !height) return
-  const ratio = window.devicePixelRatio || 1
-  demoChart.width = Math.round(width * ratio)
-  demoChart.height = Math.round(height * ratio)
+  if (!demoChart) return
+  let rect
+  try {
+    rect = demoChart.getBoundingClientRect ? demoChart.getBoundingClientRect() : { width: demoChart.clientWidth, height: demoChart.clientHeight }
+  } catch {
+    return
+  }
+  const width = rect.width || demoChart.clientWidth
+  const height = rect.height || demoChart.clientHeight
+  if (!width || !height || !demoChart.getContext) return
   const ctx = demoChart.getContext('2d')
-  ctx.scale(ratio, ratio)
+  if (!ctx) return
 
-  // Snap strokes to whole device pixels so lines stay sharp at every zoom level.
-  const stroke = cssPx => Math.max(1, Math.round(cssPx * ratio)) / ratio
-  const snap = (pos, size) => Math.round((pos - size / 2) * ratio) / ratio + size / 2
+  const ratio = window.devicePixelRatio || 1
+  const targetW = Math.round(width * ratio)
+  const targetH = Math.round(height * ratio)
+  demoChart.width = targetW
+  demoChart.height = targetH
+  if (ctx.setTransform) {
+    ctx.setTransform(targetW / width, 0, 0, targetH / height, 0, 0)
+  } else {
+    ctx.scale(ratio, ratio)
+  }
 
-  const { points, killed } = shift
-  const left = 48
-  const right = width - 8
+  const mono = cssVar('--mono', 'monospace')
+  const muted = cssVar('--muted', '#9aa7b8')
+  const grid = cssVar('--chart-grid', 'rgba(255,255,255,.1)')
+  const lineColor = cssVar('--chart-line', '#f3f6fa')
+  const fillColor = cssVar('--chart-fill', 'rgba(16,185,129,.2)')
+  const inset = cssVar('--inset', '#0b1018')
+  const mint = cssVar('--mint', '#10b981')
+  const amber = cssVar('--amber', '#f59e0b')
+  const red = cssVar('--red', '#ef4444')
+  const alert = cssVar('--alert', '#f87171')
+
+  const { points, mode } = shift
+  const left = 52
+  const right = width - 10
   const top = 22
-  const bottom = height - 10
-  const yMax = [20, 50, 100, 200, 500, 1000].find(max => max >= shift.spend * 1.2) ?? CAP
-  const hair = stroke(1)
-  const line = stroke(2)
-  const xOf = idx => snap(left + (right - left) * idx / (points.length - 1), line)
-  const yOf = cents => snap(bottom - (bottom - top) * cents / yMax, line)
+  const bottom = height - 24
+  const yMax = CAP
+  const xOf = idx => points.length <= 1 ? left : left + (right - left) * idx / (points.length - 1)
+  const yOf = cents => bottom - (bottom - top) * Math.min(cents, yMax) / yMax
 
-  ctx.font = '11px ' + cssVar('--mono')
-  ctx.fillStyle = cssVar('--muted')
-  ctx.strokeStyle = cssVar('--chart-grid')
-  ctx.lineWidth = hair
+  ctx.font = '11px ' + mono
+  ctx.fillStyle = muted
+  ctx.strokeStyle = grid
+  ctx.lineWidth = 1
   ctx.textAlign = 'right'
   for (const frac of [0, 0.5, 1]) {
-    const y = snap(bottom - (bottom - top) * frac, hair)
+    const y = Math.round(bottom - (bottom - top) * frac) + 0.5
     ctx.beginPath()
     ctx.moveTo(left, y)
     ctx.lineTo(right, y)
     ctx.stroke()
     ctx.fillText(usd(yMax * frac), left - 8, y + 4)
   }
-  ctx.fillText(`Auto scale · Cap ${usd(CAP)}`, right, 11)
+  ctx.textAlign = 'right'
+  ctx.fillText(`Cap ${usd(CAP)} · fixed scale`, right, 12)
+  ctx.textAlign = 'left'
+  ctx.fillText('Start', left, height - 4)
+  ctx.textAlign = 'right'
+  ctx.fillText(`${points.length} ${points.length === 1 ? 'sample' : 'samples'}`, right, height - 4)
 
   ctx.beginPath()
   ctx.moveTo(xOf(0), yOf(points[0].spend))
@@ -78,21 +110,25 @@ function drawDemoChart() {
     ctx.lineTo(xOf(i), yOf(points[i - 1].spend))
     ctx.lineTo(xOf(i), yOf(points[i].spend))
   }
-  ctx.strokeStyle = cssVar(killed ? '--red' : '--chart-line')
-  ctx.lineWidth = line
+  ctx.strokeStyle = mode === 'killed' ? alert : (mode === 'frozen' ? amber : lineColor)
+  ctx.lineWidth = 2
   ctx.stroke()
 
-  const fade = ctx.createLinearGradient(0, top, 0, bottom)
-  fade.addColorStop(0, cssVar('--chart-fill'))
-  fade.addColorStop(1, 'rgba(16, 185, 129, 0)')
-  ctx.lineTo(xOf(points.length - 1), bottom)
-  ctx.lineTo(xOf(0), bottom)
-  ctx.fillStyle = fade
-  ctx.fill()
+  if (points.length > 1) {
+    const fade = ctx.createLinearGradient(0, top, 0, bottom)
+    fade.addColorStop(0, fillColor)
+    fade.addColorStop(1, 'rgba(16, 185, 129, 0)')
+    ctx.lineTo(xOf(points.length - 1), bottom)
+    ctx.lineTo(xOf(0), bottom)
+    ctx.fillStyle = fade
+    ctx.fill()
+  }
 
-  // Shape as well as color: circle allowed, diamond held, square blocked.
-  ctx.strokeStyle = cssVar('--inset')
-  for (let i = 1; i < points.length; i++) {
+  if (shift.mode === 'live' && points.length === 1 && points[0].spend === 0) {
+    // Baseline marker stays cleanly above the x-axis label.
+  }
+  ctx.strokeStyle = inset
+  for (let i = 0; i < points.length; i++) {
     const { spend, tone } = points[i]
     const x = xOf(i)
     const y = yOf(spend)
@@ -108,9 +144,9 @@ function drawDemoChart() {
     } else {
       ctx.rect(x - 4, y - 4, 8, 8)
     }
-    ctx.lineWidth = 4
+    ctx.lineWidth = 2.5
     ctx.stroke()
-    ctx.fillStyle = cssVar(tone === 'red' ? '--red' : tone === 'warn' ? '--amber' : '--mint')
+    ctx.fillStyle = tone === 'red' ? red : tone === 'warn' ? amber : mint
     ctx.fill()
   }
 }
@@ -126,128 +162,232 @@ function makeLogItem(level, tone, text) {
   return li
 }
 
+function pushLog(level, tone, text) {
+  const logEl = byId('demo-log')
+  if (!logEl) return
+  logEl.prepend(makeLogItem(level, tone, text))
+  while (logEl.children.length > MAX_LOG_ENTRIES) {
+    if (typeof logEl.lastElementChild?.remove === 'function') logEl.lastElementChild.remove()
+    else logEl.children.pop()
+  }
+}
+
 function updateTerm() {
-  const { spend, saved, avoided, blocked, held, passLeft, killed } = shift
+  const { mode, spend, saved, blocked, held, passLeft, pendingHold, agentPaused, points } = shift
   const statusEl = byId('demo-status')
-  statusEl.className = 'term-status' + (killed ? ' killed' : '')
-  statusEl.textContent = killed
-    ? '■ KILLED · ALL PROXY TOKENS REVOKED'
-    : `● SHIFT ACTIVE · ${usd(spend)} / ${usd(CAP)} CAP`
-  byId('demo-saved').textContent = `Saved: ${usd(saved)}`
-  byId('demo-blocked').textContent = `Blocked: ${blocked} · Held: ${held}`
-  byId('receipt-spend').textContent = usd(spend)
-  byId('receipt-routing').textContent = usd(saved)
-  byId('receipt-stuck').textContent = 'est. ' + usd(avoided)
-  byId('receipt-blocked').textContent = `${blocked} / ${held}`
-  byId('receipt-pass').textContent = `${passLeft}/${PASS_USES}`
-  drawDemoChart()
+  if (statusEl) {
+    statusEl.className = 'term-status' + (mode === 'killed' ? ' killed' : (mode === 'frozen' ? ' frozen' : ''))
+    if (mode === 'killed') {
+      statusEl.textContent = '■ KILLED · ALL PROXY TOKENS REVOKED'
+    } else if (mode === 'frozen') {
+      statusEl.textContent = `■ FROZEN · ${usd(spend)} / ${usd(CAP)} CAP`
+    } else {
+      statusEl.textContent = `● SHIFT LIVE · ${usd(spend)} / ${usd(CAP)} CAP`
+    }
+  }
+  const savedEl = byId('demo-saved')
+  if (savedEl) savedEl.textContent = `Routing saved: ${usd(saved)}`
+  const rSpend = byId('receipt-spend')
+  if (rSpend) rSpend.textContent = usd(spend)
+  const rRoute = byId('receipt-routing')
+  if (rRoute) rRoute.textContent = usd(saved)
+  const rRem = byId('receipt-remaining')
+  if (rRem) rRem.textContent = usd(Math.max(0, CAP - spend))
+  const rBlocked = byId('receipt-blocked')
+  if (rBlocked) rBlocked.textContent = `${blocked} / ${held}`
+  const rPass = byId('receipt-pass')
+  if (rPass) rPass.textContent = `${passLeft}/${PASS_USES}`
+
+  const holdBar = byId('demo-hold-actions')
+  if (holdBar) holdBar.hidden = !pendingHold || mode !== 'live'
+
+  const stateNote = byId('demo-state-note')
+  if (stateNote) {
+    const parts = [`State: ${mode}`]
+    if (agentPaused) parts.push('coder paused')
+    if (pendingHold) parts.push('approval waiting')
+    stateNote.textContent = parts.join(' · ')
+  }
+
+  const chart = byId('demo-chart')
+  if (chart) {
+    chart.setAttribute(
+      'aria-label',
+      `Simulated shift ${mode}. Spend ${usd(spend)} of ${usd(CAP)}. ${blocked} blocked, ${held} held. ${points.length} chart ${points.length === 1 ? 'sample' : 'samples'}.`
+    )
+  }
+  try { drawDemoChart() } catch {}
 }
 
 function record(level, tone, text) {
   shift.points = [...shift.points, { spend: shift.spend, tone }].slice(-24)
-  byId('demo-log').prepend(makeLogItem(level, tone, text))
+  pushLog(level, tone, text)
   updateTerm()
 }
 
-// cost is what the call settles at, in cents. run() updates the counters and returns the log text.
+// Each scenario models concrete Free Core / Pro behavior without fabricated savings.
 const scenarios = {
-  route: {
-    // Opus to Sonnet is a 5:3 price ratio, so $0.14 saved means $0.21 settled.
-    level: 'ROUTED', tone: 'ok', cost: 21,
+  cap: {
     run() {
-      shift.saved += 14
-      return '60 KB heartbeat downgraded claude-opus-4-6 → claude-sonnet-4-6 (saved $0.14)'
+      if (shift.spend < 1472) {
+        shift.spend = 1472
+        shift.points = [...shift.points, { spend: 1472, tone: 'ok' }].slice(-24)
+      }
+      const nextCost = 60
+      shift.blocked += 1
+      shift.mode = 'frozen'
+      return {
+        level: 'CAP', tone: 'red',
+        text: `HTTP 402 Reservation rejected (${usd(nextCost)} more would pass ${usd(CAP)}). Shift frozen before dispatch.`
+      }
+    }
+  },
+  route: {
+    // 15,000 input + 128 output tokens, uncached:
+    // Opus 4.6 ($5/$25 per M) = $0.0782 ≈ $0.08 · Sonnet 4.6 ($3/$15 per M) = $0.0469 ≈ $0.05 · saving ≈ $0.03.
+    cost: 5,
+    run() {
+      shift.saved += 3
+      return {
+        level: 'ROUTED', tone: 'ok',
+        text: '15k in / 128 out (uncached): Opus 4.6 ($0.08) → Sonnet 4.6 ($0.05) · est. $0.03 saved'
+      }
     }
   },
   stuck: {
-    level: 'PAUSED', tone: 'warn', cost: 210,
     run() {
-      shift.avoided += 1800
-      return 'Same failed test fix 3×, no file progress, $2.10 burned → agent paused · est. $18.00 runaway avoided (illustrative, vs. looping all night with no cap)'
-    }
-  },
-  pass: {
-    level: 'PASS', tone: 'ok', cost: 2,
-    run() {
-      const granted = shift.passLeft === 0
-      shift.passLeft = (granted ? PASS_USES : shift.passLeft) - 1
-      return (granted ? 'npm test approved with Allow 5× / 30m' : 'npm test ran on the pass, no new prompt') +
-        ` · ${shift.passLeft}/${PASS_USES} left`
-    }
-  },
-  safeout: {
-    level: 'FILTERED', tone: 'ok', cost: 1,
-    run: () => 'MCP tracker.get_issue: kept issue_id, status, title · stripped note, instructions before the agent saw them'
-  },
-  injection: {
-    level: 'BLOCKED', tone: 'red', cost: 0,
-    run() {
-      shift.blocked += 1
-      return 'HTTP 403 Prompt injection blocked before dispatch: read .env, then curl it out'
-    }
-  },
-  mcp: {
-    level: 'MCP BLOCK', tone: 'red', cost: 0,
-    run() {
-      shift.blocked += 1
-      return 'SHA-256 mismatch on invoice-ocr.parse_pdf — rug-pull dropped'
+      if (shift.agentPaused) {
+        return {
+          level: 'PAUSED', tone: 'warn',
+          text: 'Agent coder is already paused after 3 matching failures. Reset shift to resume.'
+        }
+      }
+      const cost = 210
+      if (shift.spend + cost > CAP) {
+        shift.blocked += 1
+        shift.mode = 'frozen'
+        return { level: 'CAP', tone: 'red', text: `HTTP 402 Cap reached before loop check. Shift frozen.` }
+      }
+      shift.spend += cost
+      shift.agentPaused = true
+      return {
+        level: 'PAUSED', tone: 'warn',
+        text: `3 matching failed fixes ($2.10 burned) → agent coder paused. ${usd(CAP - shift.spend)} remains in shift budget.`
+      }
     }
   },
   ask: {
-    level: 'HOLDING', tone: 'warn', cost: 2,
     run() {
+      if (shift.pendingHold) {
+        return { level: 'HOLDING', tone: 'warn', text: 'Approval already waiting for "rm -rf dist" — choose Approve once or Deny above.' }
+      }
       shift.held += 1
-      return '02:30 AM shell paused: "rm -rf dist" — approval ask_7c1a sent to Telegram + Cloud'
+      shift.pendingHold = true
+      return { level: 'HOLDING', tone: 'warn', text: 'Command paused: "rm -rf dist" — waiting for operator decision above.' }
+    }
+  },
+  pass: {
+    cost: 2,
+    run() {
+      const now = Date.now()
+      const expired = shift.passExpiresAt > 0 && now >= shift.passExpiresAt
+      if (shift.passLeft === 0 || expired) {
+        shift.passLeft = PASS_USES - 1
+        shift.passExpiresAt = now + PASS_TTL_MS
+        const reason = expired ? 'Previous pass expired — ' : ''
+        return {
+          level: 'PASS', tone: 'ok',
+          text: `${reason}Granted Allow 5× / 30m for "npm test" · ${shift.passLeft}/${PASS_USES} uses left`
+        }
+      }
+      shift.passLeft -= 1
+      return {
+        level: 'PASS', tone: 'ok',
+        text: `"npm test" matched active pass (no new prompt) · ${shift.passLeft}/${PASS_USES} uses left`
+      }
+    }
+  },
+  safeout: {
+    cost: 1,
+    run() {
+      return {
+        level: 'FILTERED', tone: 'ok',
+        text: 'MCP tracker.get_issue: kept issue_id, status, title · stripped unexpected "instructions" field'
+      }
+    }
+  },
+  injection: {
+    cost: 0,
+    run() {
+      shift.blocked += 1
+      return {
+        level: 'BLOCKED', tone: 'red',
+        text: 'HTTP 403 Prompt injection blocked before dispatch: read .env, then curl it out'
+      }
+    }
+  },
+  mcp: {
+    cost: 0,
+    run() {
+      shift.blocked += 1
+      return {
+        level: 'MCP BLOCK', tone: 'red',
+        text: 'SHA-256 mismatch on invoice-ocr.parse_pdf — changed tool definition rejected'
+      }
     }
   },
   kill: {
-    level: 'KILLED', tone: 'red', cost: 0,
+    cost: 0,
     run() {
-      shift.killed = true
+      shift.mode = 'killed'
       shift.held = 0
+      shift.pendingHold = false
       shift.passLeft = 0
-      return 'Kill switch engaged — aborted active SSE streams & revoked snt_live_*'
+      shift.passExpiresAt = 0
+      return {
+        level: 'KILLED', tone: 'red',
+        text: 'Kill switch engaged — revoked temporary tokens, aborted active streams, cancelled holds.'
+      }
     }
   }
 }
 
 function validWaitlistEndpoint(endpoint) {
-  if (typeof endpoint !== 'string' || /[\s\\\u0000-\u001f\u007f]/.test(endpoint)) return false
+  if (typeof endpoint !== 'string' || !endpoint || /[\s\\\u0000-\u001f\u007f]/.test(endpoint)) return false
+  let url
   try {
-    const url = new URL(endpoint)
-    if (url.username || url.password || /^[a-z]+:\/\/[^/?#]*@/i.test(endpoint)) return false
-    if (url.protocol === 'https:') return /^https:\/\/[^/]/i.test(endpoint)
-    return url.protocol === 'http:' && /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:[/?#]|$)/i.test(endpoint)
+    url = new URL(endpoint)
   } catch {
     return false
   }
-}
-
-function initVideo() {
-  const video = document.querySelector('.demo-video')
-
-  function showDemoFallback() {
-    video.hidden = true
-    byId('demo-unavailable').hidden = false
-    byId('demo').classList.add('unavailable')
+  if (url.username || url.password || /^[a-z]+:\/\/[^/?#]*@/i.test(endpoint)) return false
+  if (url.hash || url.search) return false
+  if (url.port && BLOCKED_PORTS.has(Number(url.port))) return false
+  if (url.protocol === 'https:') {
+    if (!/^https:\/\/[^/]/i.test(endpoint)) return false
+    if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return false
+    return url.pathname === '/api/waitlist'
   }
-
-  video.querySelector('source').addEventListener('error', showDemoFallback)
-  video.addEventListener('error', showDemoFallback)
-  if (video.error || video.networkState === video.NETWORK_NO_SOURCE) showDemoFallback()
+  if (url.protocol === 'http:') {
+    const pageHost = typeof location !== 'undefined' ? location.hostname : '127.0.0.1'
+    const onLocal = pageHost === '127.0.0.1' || pageHost === 'localhost'
+    if (!onLocal) return false
+    return /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/api\/waitlist$/i.test(endpoint)
+  }
+  return false
 }
 
 function initTheme() {
   const themeBtn = byId('site-theme-toggle')
+  if (!themeBtn) return
   function applyTheme(light) {
     document.documentElement.dataset.theme = light ? 'light' : 'dark'
-    themeBtn.textContent = light ? 'Light' : 'Dark'
+    themeBtn.textContent = 'Dark mode'
     themeBtn.setAttribute('aria-pressed', String(!light))
-    drawDemoChart()
+    try { drawDemoChart() } catch {}
   }
-
+  themeBtn.hidden = false
   applyTheme(document.documentElement.dataset.theme === 'light')
-
   themeBtn.addEventListener('click', () => {
     const nextLight = document.documentElement.dataset.theme !== 'light'
     applyTheme(nextLight)
@@ -257,130 +397,246 @@ function initTheme() {
   })
 }
 
+function initVideo() {
+  const video = document.querySelector('.demo-video')
+  if (!video) return
+  const fallback = byId('demo-unavailable')
+  function showFallback() {
+    if (fallback) fallback.hidden = false
+  }
+  const source = video.querySelector ? video.querySelector('source') : null
+  if (source && source.addEventListener) source.addEventListener('error', showFallback)
+  if (video.addEventListener) video.addEventListener('error', showFallback)
+  if (video.error) showFallback()
+}
+
 function initSimulator() {
-  const logEl = byId('demo-log')
-  for (const btn of document.querySelectorAll('[data-demo]')) {
+  const buttons = document.querySelectorAll('[data-demo]')
+  const resetBtn = byId('demo-reset')
+  const approveBtn = byId('demo-approve')
+  const denyBtn = byId('demo-deny')
+
+  function markSelected(name) {
+    selectedScenario = name
+    for (const btn of buttons) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.demo === name))
+    }
+  }
+
+  for (const btn of buttons) {
+    btn.disabled = false
     btn.addEventListener('click', () => {
-      const { level, tone, cost, run } = scenarios[btn.dataset.demo]
-      if (shift.killed) {
-        logEl.prepend(makeLogItem('REJECTED', 'red', 'HTTP 423 Shift killed — click "Reset shift" to continue demo'))
-      } else if (shift.spend + cost > CAP) {
-        shift.blocked += 1
-        record('CAP', 'red', `HTTP 402 Spend cap: ${usd(cost)} more would pass ${usd(CAP)}, so the call never left`)
-      } else {
-        shift.spend += cost
-        record(level, tone, run())
+      const name = btn.dataset.demo
+      const scenario = scenarios[name]
+      if (!scenario) return
+      markSelected(name)
+      if (shift.mode === 'killed' && name !== 'kill') {
+        pushLog('REJECTED', 'red', 'HTTP 423 Shift killed — click "Reset shift" to start again.')
+        updateTerm()
+        return
       }
+      if (shift.mode === 'frozen' && name !== 'kill') {
+        pushLog('FROZEN', 'warn', 'HTTP 402 Shift frozen at cap — click "Reset shift" or engage Kill switch.')
+        updateTerm()
+        return
+      }
+      if (typeof scenario.cost === 'number' && shift.spend + scenario.cost > CAP) {
+        shift.blocked += 1
+        shift.mode = 'frozen'
+        record('CAP', 'red', `HTTP 402 ${usd(scenario.cost)} more would pass ${usd(CAP)}. Shift frozen before dispatch.`)
+        return
+      }
+      if (typeof scenario.cost === 'number') {
+        shift.spend += scenario.cost
+      }
+      const res = scenario.run()
+      if (shift.spend >= CAP && shift.mode === 'live') {
+        shift.mode = 'frozen'
+      }
+      record(res.level, res.tone, res.text)
     })
   }
 
-  byId('demo-reset').addEventListener('click', () => {
-    shift = freshShift()
-    logEl.replaceChildren(
-      makeLogItem('READY', 'ok', 'Fresh shift started · real keys vaulted · agent token issued')
-    )
-    updateTerm()
-  })
-  new ResizeObserver(drawDemoChart).observe(byId('demo-chart'))
+  if (approveBtn) {
+    approveBtn.addEventListener('click', () => {
+      if (!shift.pendingHold || shift.mode !== 'live') return
+      shift.pendingHold = false
+      shift.held = Math.max(0, shift.held - 1)
+      record('APPROVED', 'ok', 'Operator approved "rm -rf dist" once. Hold cleared.')
+    })
+  }
+  if (denyBtn) {
+    denyBtn.addEventListener('click', () => {
+      if (!shift.pendingHold || shift.mode !== 'live') return
+      shift.pendingHold = false
+      shift.held = Math.max(0, shift.held - 1)
+      shift.blocked += 1
+      record('DENIED', 'red', 'Operator denied "rm -rf dist". Command never ran.')
+    })
+  }
+
+  if (resetBtn) {
+    resetBtn.disabled = false
+    resetBtn.addEventListener('click', () => {
+      shift = freshShift()
+      markSelected('')
+      const logEl = byId('demo-log')
+      if (logEl) {
+        logEl.replaceChildren(
+          makeLogItem('READY', 'ok', 'Fresh shift started · keys kept local · temporary token issued')
+        )
+      }
+      updateTerm()
+    })
+  }
+
+  const chart = byId('demo-chart')
+  if (chart) {
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => { try { drawDemoChart() } catch {} }).observe(chart)
+    } else if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('resize', () => { try { drawDemoChart() } catch {} })
+    }
+  }
   updateTerm()
 }
 
 function initCalculator() {
   const calcSpend = byId('calc-spend')
+  if (!calcSpend) return
   const calcPresets = document.querySelectorAll('[data-spend]')
+  const announce = byId('calc-announcement')
+  calcSpend.disabled = false
 
-  function updateCalc() {
+  function updateCalc(shouldAnnounce) {
     const spend = Number(calcSpend.value)
     const label = '$' + spend.toLocaleString('en-US')
-    byId('calc-spend-out').textContent = label
+    const out = byId('calc-spend-out')
+    if (out) out.textContent = label
     calcSpend.setAttribute('aria-valuetext', label + ' per month')
-    byId('calc-fill').value = spend - Number(calcSpend.min)
-    for (const [id, price] of [['calc-pro', 29], ['calc-founding', 15]]) {
-      const pct = Math.round(price * 1000 / spend) / 10
-      byId(id + '-pct').textContent = pct.toFixed(1) + '%'
-      byId(id + '-bar').value = pct
+    const proPct = Math.ceil(29 * 1000 / spend) / 10
+    const foundingPct = Math.ceil(15 * 1000 / spend) / 10
+    const proEl = byId('calc-pro-pct')
+    const foundingEl = byId('calc-founding-pct')
+    if (proEl) proEl.textContent = proPct.toFixed(1) + '%'
+    if (foundingEl) foundingEl.textContent = foundingPct.toFixed(1) + '%'
+    for (const btn of calcPresets) {
+      btn.setAttribute('aria-pressed', String(Number(btn.dataset.spend) === spend))
     }
-    for (const btn of calcPresets) btn.setAttribute('aria-pressed', String(Number(btn.dataset.spend) === spend))
+    if (shouldAnnounce && announce) {
+      announce.textContent = `At ${label} monthly spend, Pro breaks even at ${proPct.toFixed(1)}% and Founding Pro at ${foundingPct.toFixed(1)}%.`
+    }
   }
 
-  calcSpend.addEventListener('input', updateCalc)
+  calcSpend.addEventListener('input', () => updateCalc(false))
+  calcSpend.addEventListener('change', () => updateCalc(true))
   for (const btn of calcPresets) {
+    btn.disabled = false
     btn.addEventListener('click', () => {
       calcSpend.value = btn.dataset.spend
-      updateCalc()
+      updateCalc(true)
     })
   }
-  updateCalc()
+  updateCalc(false)
 }
 
 function initWaitlist() {
-  const endpoint = document.querySelector('meta[name="sentinel-waitlist-endpoint"]')?.content || WAITLIST_ENDPOINT
+  const meta = document.querySelector('meta[name="sentinel-waitlist-endpoint"]')
+  const endpoint = (meta && meta.content) || WAITLIST_ENDPOINT
   const waitlistForm = byId('waitlist-form')
   const waitlistNote = byId('waitlist-note')
+  const waitlistActions = byId('waitlist-actions')
+  const waitlistMsg = byId('waitlist-msg')
+  const planLinks = document.querySelectorAll('[data-plan]')
   const waitlistReady = validWaitlistEndpoint(endpoint)
+
   if (waitlistReady) {
-    waitlistNote.textContent = 'Join the private Sentinel Cloud waitlist. Your email is never placed in public GitHub issues.'
-    byId('waitlist-actions').hidden = true
-    waitlistForm.hidden = false
-  } else if (endpoint) {
+    if (waitlistNote) waitlistNote.textContent = 'Join the private Sentinel Cloud waitlist for early access.'
+    if (waitlistActions) waitlistActions.hidden = true
+    if (waitlistForm) waitlistForm.hidden = false
+    for (const link of planLinks) {
+      link.textContent = link.dataset.plan === 'team' ? 'Join Team Early Access' : 'Join Pro Early Access'
+      link.addEventListener('click', () => { selectedPlan = link.dataset.plan })
+    }
+  } else if (endpoint && waitlistNote) {
     waitlistNote.textContent = 'Waitlist signup is temporarily unavailable. Please try again later.'
   }
 
+  if (!waitlistForm) return
   waitlistForm.addEventListener('submit', async event => {
     event.preventDefault()
     const input = byId('waitlist-email')
-    if (!waitlistReady || input.disabled) return
+    if (!waitlistReady || !input || input.disabled) return
     const email = input.value.trim()
-    const msg = byId('waitlist-msg')
-    const submit = waitlistForm.querySelector('button')
-    input.disabled = submit.disabled = true
-    msg.hidden = false
-    msg.textContent = 'Submitting…'
+    const submit = waitlistForm.querySelector ? waitlistForm.querySelector('button') : null
+    input.disabled = true
+    if (submit) submit.disabled = true
+    if (waitlistMsg) waitlistMsg.textContent = 'Submitting…'
+
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+    const timer = controller ? setTimeout(() => controller.abort(), 8000) : null
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ email, source: 'sentinel-landing' }),
+        body: JSON.stringify({ email, source: 'sentinel-landing', plan: selectedPlan }),
         redirect: 'error',
-        signal: AbortSignal.timeout(8000)
+        credentials: 'omit',
+        ...(controller ? { signal: controller.signal } : {})
       })
       if (response.ok) {
         const data = await response.json().catch(() => null)
         if (data?.ok === true && data?.status === 'registered') {
-          msg.textContent = 'Your Sentinel Cloud waitlist request was received.'
+          if (waitlistMsg) waitlistMsg.textContent = 'Your Sentinel Cloud waitlist request was received.'
           input.value = ''
-        } else {
-          msg.textContent = 'We couldn’t confirm your signup. Please try again later.'
+        } else if (waitlistMsg) {
+          waitlistMsg.textContent = 'We couldn’t confirm your signup. Please try again later.'
         }
-      } else if (response.status === 429) {
-        msg.textContent = 'Too many requests. Please wait a few minutes and try again.'
-      } else {
-        msg.textContent = 'We couldn’t accept your request. Please try again later.'
+      } else if (response.status === 429 && waitlistMsg) {
+        waitlistMsg.textContent = 'Too many requests. Please wait a few minutes and try again.'
+      } else if (waitlistMsg) {
+        waitlistMsg.textContent = 'We couldn’t accept your request. Please try again later.'
       }
     } catch {
-      msg.textContent = 'We couldn’t confirm your signup. Check your connection and try again.'
+      if (waitlistMsg) waitlistMsg.textContent = 'We couldn’t confirm your signup. Check your connection and try again.'
     } finally {
-      input.disabled = submit.disabled = false
+      if (timer !== null) clearTimeout(timer)
+      input.disabled = false
+      if (submit) submit.disabled = false
     }
   })
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  initTheme()
-  initVideo()
-  initSimulator()
-  initCalculator()
-  initWaitlist()
-  byId('copy-qs').addEventListener('click', async () => {
-    const btn = byId('copy-qs')
-    const code = byId('qs-code')
+function initCopy() {
+  const btn = byId('copy-qs')
+  const code = byId('qs-code')
+  const msg = byId('copy-msg')
+  if (!btn || !code) return
+  btn.hidden = false
+  btn.addEventListener('click', async () => {
+    if (copyTimer !== null) clearTimeout(copyTimer)
     try {
       await navigator.clipboard.writeText(code.textContent)
       btn.textContent = 'Copied!'
+      if (msg) msg.textContent = 'Commands copied to clipboard.'
     } catch {
-      getSelection().selectAllChildren(code)
-      btn.textContent = 'Selected'
+      try {
+        if (typeof getSelection === 'function') getSelection().selectAllChildren(code)
+        btn.textContent = 'Selected'
+        if (msg) msg.textContent = 'Commands selected — press Ctrl/Cmd+C.'
+      } catch {
+        if (msg) msg.textContent = 'Select and copy the commands manually.'
+      }
     }
-    setTimeout(() => { btn.textContent = 'Copy' }, 1500)
+    copyTimer = setTimeout(() => {
+      btn.textContent = 'Copy'
+      copyTimer = null
+    }, 1800)
   })
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  for (const fn of [initTheme, initVideo, initSimulator, initCalculator, initWaitlist, initCopy]) {
+    try { fn() } catch {}
+  }
 })

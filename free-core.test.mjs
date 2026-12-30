@@ -6,6 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { stringify } from 'yaml'
 import { PRO_UPGRADE_URL, inspect, loadConfig } from './policy.mjs'
+import { prepare, upstream, usage } from './providers.mjs'
 import { serve } from './server.mjs'
 import { Vault } from './vault.mjs'
 
@@ -198,11 +199,12 @@ test('sentinel demo boots Mission Control with strict CSP and shuts down cleanly
 
 test('static dashboard and docs enforce strict CSP hygiene and clean syntax', async () => {
   const readLocal = rel => readFile(new URL(rel, import.meta.url), 'utf8')
-  const [dashHtml, dashJs, docsHtml, docsJs] = await Promise.all([
+  const [dashHtml, dashJs, docsHtml, docsJs, themeJs] = await Promise.all([
     readLocal('index.html'),
     readLocal('dashboard.js'),
     readLocal('docs/index.html'),
-    readLocal('docs/site.js')
+    readLocal('docs/site.js'),
+    readLocal('docs/theme-init.js')
   ])
   for (const [name, html] of [['index.html', dashHtml], ['docs/index.html', docsHtml]]) {
     assert.doesNotMatch(html, /\bon\w+\s*=/i, name + ' inline handler')
@@ -210,10 +212,83 @@ test('static dashboard and docs enforce strict CSP hygiene and clean syntax', as
     assert.doesNotMatch(html, /\bstyle\s*=/i, name + ' inline style attr')
     assert.doesNotMatch(html, /<script\b(?![^>]*\bsrc\s*=)/i, name + ' inline script')
   }
-  for (const [name, js] of [['dashboard.js', dashJs], ['docs/site.js', docsJs]]) {
+  for (const [name, js] of [['dashboard.js', dashJs], ['docs/site.js', docsJs], ['docs/theme-init.js', themeJs]]) {
     assert.doesNotMatch(js, /\.style\b|setAttribute\s*\(\s*['"]style['"]/i, name + ' .style mutation')
     assert.doesNotMatch(js, /\b(?:innerHTML|outerHTML|insertAdjacentHTML)\b/, name + ' raw HTML sink')
   }
   execFileSync(process.execPath, ['--check', 'dashboard.js'], { cwd: import.meta.dirname })
   execFileSync(process.execPath, ['--check', 'docs/site.js'], { cwd: import.meta.dirname })
+  execFileSync(process.execPath, ['--check', 'docs/theme-init.js'], { cwd: import.meta.dirname })
+})
+
+test('outgoing provider payloads always enforce the reserved output token cap', () => {
+  const keys = { openai: 'sk-test', anthropic: 'sk-ant-test', gemini: 'gem-test' }
+  const chatDefault = JSON.parse(upstream(prepare('/v1/chat/completions', {
+    model: 'gpt-4.1-mini',
+    messages: [{ role: 'user', content: 'hi' }]
+  }, false, 10000), keys).options.body)
+  assert.equal(chatDefault.max_completion_tokens, 4096)
+  assert.equal(chatDefault.max_tokens, undefined)
+
+  const chatLegacy = JSON.parse(upstream(prepare('/v1/chat/completions', {
+    model: 'gpt-4.1-mini',
+    max_tokens: 128,
+    messages: [{ role: 'user', content: 'hi' }]
+  }, false, 10000), keys).options.body)
+  assert.equal(chatLegacy.max_tokens, 128)
+  assert.equal(chatLegacy.max_completion_tokens, undefined)
+
+  const responses = JSON.parse(upstream(prepare('/v1/responses', {
+    model: 'gpt-4.1-mini',
+    input: 'hi'
+  }, false, 10000), keys).options.body)
+  assert.equal(responses.max_output_tokens, 4096)
+
+  const anthropic = JSON.parse(upstream(prepare('/v1/messages', {
+    model: 'claude-sonnet-4-6',
+    messages: [{ role: 'user', content: 'hi' }]
+  }, false, 10000), keys).options.body)
+  assert.equal(anthropic.max_tokens, 4096)
+
+  const gemini = JSON.parse(upstream(prepare('/v1beta/models/gemini-2.5-flash:generateContent', {
+    contents: [{ role: 'user', parts: [{ text: 'hi' }] }]
+  }, false, 10000), keys).options.body)
+  assert.equal(gemini.generationConfig.maxOutputTokens, 4096)
+})
+
+test('usage settlement charges accurate per-model cached-input rates', () => {
+  const miniReq = prepare('/v1/chat/completions', {
+    model: 'gpt-4.1-mini',
+    messages: [{ role: 'user', content: 'x'.repeat(1000) }]
+  }, false, 10000)
+  // 1000 cached tokens @ $0.10/M (100 nano/tok) = 100_000 nano, NOT 40_000.
+  assert.equal(usage(miniReq, {
+    usage: { prompt_tokens: 1000, completion_tokens: 0, prompt_tokens_details: { cached_tokens: 1000 } }
+  }).cost, 100_000)
+
+  const o4Req = prepare('/v1/chat/completions', {
+    model: 'gpt-4o',
+    messages: [{ role: 'user', content: 'x'.repeat(1000) }]
+  }, false, 10000)
+  // 1000 cached tokens @ 0.5x $2.50/M (1250 nano/tok) = 1_250_000 nano.
+  assert.equal(usage(o4Req, {
+    usage: { prompt_tokens: 1000, completion_tokens: 0, prompt_tokens_details: { cached_tokens: 1000 } }
+  }).cost, 1_250_000)
+
+  const claudeReq = prepare('/v1/messages', {
+    model: 'claude-sonnet-4-6',
+    messages: [{ role: 'user', content: 'x'.repeat(1000) }]
+  }, false, 10000)
+  // 1000 cached read @ 0.1x $3/M (300 nano/tok) = 300_000 nano.
+  assert.equal(usage(claudeReq, {
+    usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1000 }
+  }).cost, 300_000)
+
+  const gemReq = prepare('/v1beta/models/gemini-2.5-flash:generateContent', {
+    contents: [{ role: 'user', parts: [{ text: 'x'.repeat(1000) }] }]
+  }, false, 10000)
+  // 1000 cached tokens @ 0.25x $0.30/M (75 nano/tok) = 75_000 nano.
+  assert.equal(usage(gemReq, {
+    usageMetadata: { promptTokenCount: 1000, cachedContentTokenCount: 1000, totalTokenCount: 1000 }
+  }).cost, 75_000)
 })

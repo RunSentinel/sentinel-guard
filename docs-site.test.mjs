@@ -12,23 +12,24 @@ import { PRO_UPGRADE_URL } from './policy.mjs'
 
 const read = path => readFile(join(import.meta.dirname, path), 'utf8')
 const html = await read('docs/index.html')
+const themeInit = await read('docs/theme-init.js')
 const script = await read('docs/site.js')
 
-// Use the IDs and button values from the page. A zero-width canvas skips drawing.
 function element() {
   const handlers = new Map()
   return {
     children: [], dataset: {}, attributes: {}, clientWidth: 0,
     addEventListener(type, fn) { handlers.set(type, fn) },
-    fire(type) { return handlers.get(type)() },
+    fire(type, event) { return handlers.get(type)?.(event) },
     setAttribute(key, value) { this.attributes[key] = value },
     append(...items) { this.children.push(...items) },
     prepend(item) { this.children.unshift(item) },
-    replaceChildren(...items) { this.children = items }
+    replaceChildren(...items) { this.children = items },
+    get lastElementChild() { return this.children.at(-1) ?? null }
   }
 }
 
-function page({ endpoint = '', savedTheme, storageBlocked = false } = {}) {
+function page({ endpoint = '', savedTheme, storageBlocked = false, prefersLight = false, hostname = '127.0.0.1', hasResizeObserver = true, nowMs = 1_700_000_000_000 } = {}) {
   const document = element()
   const root = document.documentElement = element()
   const localStorage = {
@@ -38,147 +39,183 @@ function page({ endpoint = '', savedTheme, storageBlocked = false } = {}) {
     },
     setItem(key, value) { savedTheme = value }
   }
-  const context = createContext({ URL, document, localStorage, ResizeObserver: class { observe() {} } })
-  runInContext(script, context)
+  const fakeDate = class extends Date {}
+  fakeDate.now = () => nowMs
+  const windowObj = {
+    matchMedia: query => ({ matches: prefersLight && query.includes('light') }),
+    addEventListener() {}
+  }
+  const globals = {
+    URL, document, localStorage, window: windowObj, location: { hostname },
+    Date: fakeDate, setTimeout, clearTimeout,
+    ...(hasResizeObserver ? { ResizeObserver: class { observe() {} } } : {})
+  }
+  const context = createContext(globals)
+  runInContext(themeInit, context)
   const earlyTheme = root.dataset.theme
+  runInContext(script, context)
+
   const ids = new Map()
   for (const [tag, id] of html.matchAll(/<[^>]*\sid="([^"]+)"[^>]*>/g)) {
     const node = element()
     node.hidden = /\shidden\b/.test(tag)
+    node.disabled = /\sdisabled\b/.test(tag)
     node.min = /\bmin="(\d+)"/.exec(tag)?.[1]
     node.value = /\bvalue="(\d+)"/.exec(tag)?.[1]
     ids.set(id, node)
   }
-  const buttons = { demo: [], spend: [] }
-  for (const [, key, value] of html.matchAll(/<button\b[^>]*data-(demo|spend)="([^"]+)"/g)) {
-    const button = element()
-    button.dataset[key] = value
-    buttons[key].push(button)
+  const buttons = { demo: [], spend: [], plan: [] }
+  for (const [, key, value] of html.matchAll(/<(?:button|a)\b[^>]*data-(demo|spend|plan)="([^"]+)"/g)) {
+    const node = element()
+    node.dataset[key] = value
+    buttons[key].push(node)
   }
   const video = { ...element(), querySelector: element, networkState: 1, NETWORK_NO_SOURCE: 3 }
   document.createElement = element
   document.getElementById = id => ids.get(id)
   document.querySelector = selector => selector === '.demo-video' ? video : { content: endpoint }
-  document.querySelectorAll = selector => buttons[selector.slice(6, -1)]
+  document.querySelectorAll = selector => buttons[selector.slice(6, -1)] ?? []
   document.fire('DOMContentLoaded')
   return {
     earlyTheme, root, buttons, get: document.getElementById,
+    setNow: value => { nowMs = value },
     click: name => buttons.demo.find(btn => btn.dataset.demo === name).fire('click'),
     snapshot: () => structuredClone(runInContext('shift', context)),
     scenarios: () => Array.from(runInContext('Object.keys(scenarios)', context))
   }
 }
 
-test('theme is set before body initialization and defaults to dark without storage', () => {
-  assert.match(html, /<script src="site\.js"><\/script>\s*<link rel="stylesheet"/)
+test('theme bootstrap sets dark/light before CSS without inline script and keeps accessible toggle label', () => {
+  assert.match(html, /<script src="theme-init\.js"><\/script>\s*<link rel="stylesheet" href="site\.css">\s*<script src="site\.js" defer><\/script>/)
   const light = page({ savedTheme: 'light' })
   assert.equal(light.earlyTheme, 'light')
-  assert.equal(light.get('site-theme-toggle').textContent, 'Light')
+  assert.equal(light.get('site-theme-toggle').hidden, false)
+  assert.equal(light.get('site-theme-toggle').textContent, 'Dark mode')
+  assert.equal(light.get('site-theme-toggle').attributes['aria-pressed'], 'false')
   light.get('site-theme-toggle').fire('click')
   assert.equal(light.root.dataset.theme, 'dark')
+  assert.equal(light.get('site-theme-toggle').attributes['aria-pressed'], 'true')
+  assert.equal(page({ prefersLight: true }).earlyTheme, 'light')
   for (const options of [{}, { savedTheme: 'dark' }, { storageBlocked: true }]) {
     assert.equal(page(options).earlyTheme, 'dark')
   }
 })
 
-test('waitlist accepts HTTPS and explicit local HTTP, rejecting credentials, whitespace and other origins', () => {
-  const valid = ['https://example.org/signup', 'http://127.0.0.1:8080/api', 'http://localhost/signup']
+test('waitlist validates canonical /api/waitlist endpoints strictly and rejects unsafe URLs', () => {
+  const validProd = ['https://cloud.runsentinel.dev/api/waitlist']
+  const validLocal = ['http://127.0.0.1:8080/api/waitlist', 'http://localhost/api/waitlist']
   const invalid = [
-    '', 'https://', 'https:///example.org', '//example.org', 'ftp://example.org',
-    'https://user:pass@example.org', 'https://@example.org', 'http://user@127.0.0.1',
-    ' https://example.org', 'https://example.org ', 'https://example.org/a b',
-    'https://exam\tple.org', 'https://example.org\\path', 'http://example.org',
-    'http://127.0.0.1.example.org', 'http://127.1', 'http://localhost:90000'
+    '', 'https://', 'https:///example.org/api/waitlist', '//example.org/api/waitlist',
+    'https://example.org/signup', 'https://example.org/api/waitlist#bad', 'https://example.org/api/waitlist?x=1',
+    'https://example.org:25/api/waitlist', 'https://127.0.0.1/api/waitlist',
+    'https://user:pass@example.org/api/waitlist', 'https://@example.org/api/waitlist',
+    ' https://example.org/api/waitlist', 'https://example.org/api/waitlist ',
+    'https://example.org/api/wait list', 'https://example.org\\api/waitlist',
+    'http://example.org/api/waitlist', 'http://127.0.0.1.example.org/api/waitlist'
   ]
-  for (const endpoint of [...valid, ...invalid]) {
-    const { get } = page({ endpoint })
-    assert.equal(get('waitlist-form').hidden, !valid.includes(endpoint), endpoint)
-    assert.equal(Boolean(get('waitlist-actions').hidden), valid.includes(endpoint), endpoint)
+  for (const endpoint of [...validProd, ...invalid]) {
+    const { get } = page({ endpoint, hostname: 'runsentinel.github.io' })
+    assert.equal(get('waitlist-form').hidden, !validProd.includes(endpoint), endpoint)
+    assert.equal(Boolean(get('waitlist-actions').hidden), validProd.includes(endpoint), endpoint)
+  }
+  for (const endpoint of validLocal) {
+    assert.equal(page({ endpoint, hostname: '127.0.0.1' }).get('waitlist-form').hidden, false, endpoint)
+    assert.equal(page({ endpoint, hostname: 'runsentinel.github.io' }).get('waitlist-form').hidden, true, endpoint)
   }
 })
 
-test('all eight simulator buttons update the receipt and log, and reset restores every counter and chart point', () => {
-  const { get, buttons, click, snapshot, scenarios } = page()
-  const cases = {
-    route: ['ROUTED', 'ok', 21, { saved: 14 }],
-    stuck: ['PAUSED', 'warn', 210, { avoided: 1800 }],
-    pass: ['PASS', 'ok', 2, { passLeft: 4 }],
-    safeout: ['FILTERED', 'ok', 1, {}],
-    injection: ['BLOCKED', 'red', 0, { blocked: 1 }],
-    mcp: ['MCP BLOCK', 'red', 0, { blocked: 1 }],
-    ask: ['HOLDING', 'warn', 2, { held: 1 }],
-    kill: ['KILLED', 'red', 0, { killed: true }]
-  }
-  assert.deepEqual(buttons.demo.map(btn => btn.dataset.demo).sort(), Object.keys(cases).sort())
-  assert.deepEqual(scenarios().sort(), Object.keys(cases).sort())
-  const initial = {
-    spend: 2, saved: 0, avoided: 0, blocked: 0, held: 0, passLeft: 0, killed: false,
-    points: [{ spend: 0, tone: 'ok' }, { spend: 2, tone: 'ok' }]
-  }
-  assert.deepEqual(snapshot(), initial)
-  for (const [name, [level, tone, cost, changes]] of Object.entries(cases)) {
-    click(name)
-    const spend = 2 + cost
-    assert.deepEqual(snapshot(), { ...initial, ...changes, spend, points: [...initial.points, { spend, tone }] }, name)
-    assert.equal(get('demo-log').children[0].children[0].textContent, '[' + level + ']')
-    assert.equal(get('receipt-spend').textContent, '$' + (spend / 100).toFixed(2))
-    get('demo-reset').fire('click')
-    assert.deepEqual(snapshot(), initial)
-    assert.equal(get('demo-log').children.length, 1)
-    assert.equal(get('demo-log').children[0].children[0].textContent, '[READY]')
-    assert.equal(get('receipt-pass').textContent, '0/5')
-    assert.equal(get('receipt-blocked').textContent, '0 / 0')
-    assert.equal(get('receipt-routing').textContent, '$0.00')
-    assert.equal(get('receipt-stuck').textContent, 'est. $0.00')
-    assert.match(get('demo-status').textContent, /ACTIVE .* \$0\.02 \/ \$15\.00/)
-  }
-})
+test('walkthrough scenarios enforce realistic math, single stuck pause, hold approve/deny, pass expiry, and freeze at cap', () => {
+  const { get, buttons, click, snapshot, scenarios, setNow } = page({ hasResizeObserver: false })
+  const expectedKeys = ['cap', 'route', 'stuck', 'ask', 'pass', 'safeout', 'injection', 'mcp', 'kill']
+  assert.deepEqual(buttons.demo.map(btn => btn.dataset.demo).sort(), expectedKeys.sort())
+  assert.deepEqual(scenarios().sort(), expectedKeys.sort())
 
-test('simulator enforces the cap and kill clears holds and passes until reset', () => {
-  const { click, snapshot, get } = page()
-  for (let i = 0; i < 7; i++) click('stuck')
+  // Controls become enabled after JS attaches (no-JS safe).
+  assert.equal(get('calc-spend').disabled, false)
+  assert.equal(get('demo-reset').disabled, false)
+  assert.equal(get('copy-qs').hidden, false)
+
+  // Realistic Opus -> Sonnet routing math (5 cents settled, 3 cents saved).
+  click('route')
+  assert.equal(snapshot().spend, 5)
+  assert.equal(snapshot().saved, 3)
+
+  // Stuck loop pauses agent once; clicking again does NOT fabricate extra spend or savings.
   click('stuck')
-  assert.equal(snapshot().spend, 1472)
-  assert.equal(snapshot().blocked, 1)
+  assert.equal(snapshot().agentPaused, true)
+  assert.equal(snapshot().spend, 215)
+  click('stuck')
+  assert.equal(snapshot().spend, 215)
+
+  // Hold destructive command requires explicit Approve or Deny.
   click('ask')
+  assert.equal(snapshot().pendingHold, true)
+  assert.equal(get('demo-hold-actions').hidden, false)
+  get('demo-deny').fire('click')
+  assert.equal(snapshot().pendingHold, false)
+  assert.equal(snapshot().blocked, 1)
+
+  // Timed permission pass expires after 30 minutes instead of silently continuing.
   click('pass')
+  assert.equal(snapshot().passLeft, 4)
+  setNow(1_700_000_000_000 + 31 * 60 * 1000)
+  click('pass')
+  assert.equal(snapshot().passLeft, 4)
+  assert.match(get('demo-log').children[0].children[1].textContent, /expired/i)
+
+  // Cap scenario freezes the shift and blocks subsequent paid calls until reset.
+  click('cap')
+  assert.equal(snapshot().mode, 'frozen')
+  const frozenSpend = snapshot().spend
+  click('route')
+  assert.equal(snapshot().spend, frozenSpend)
+  assert.match(get('demo-status').textContent, /FROZEN/)
+
+  // Kill clears holds and passes; reset restores everything cleanly.
   click('kill')
-  const killed = snapshot()
-  assert.equal(killed.held, 0)
-  assert.equal(killed.passLeft, 0)
-  click('route')
-  assert.deepEqual(snapshot(), killed)
+  assert.equal(snapshot().mode, 'killed')
+  assert.equal(snapshot().passLeft, 0)
   get('demo-reset').fire('click')
-  click('route')
-  assert.equal(snapshot().spend, 23)
+  assert.equal(snapshot().mode, 'live')
+  assert.equal(snapshot().spend, 0)
+  assert.equal(snapshot().agentPaused, false)
+  assert.equal(get('demo-log').children.length, 1)
+  assert.equal(get('demo-log').children[0].children[0].textContent, '[READY]')
 })
 
-test('monthly presets show break-even percentages for $29 Pro and $15 Founding', () => {
+test('walkthrough log is capped at 100 DOM entries', () => {
+  const { click, get } = page()
+  for (let i = 0; i < 150; i++) click('injection')
+  assert.equal(get('demo-log').children.length, 100)
+})
+
+test('monthly presets round break-even percentages UP for $29 Pro and $15 Founding', () => {
   const { buttons, get } = page()
-  const expected = { 100: [29, 15], 300: [9.7, 5], 500: [5.8, 3], 1000: [2.9, 1.5] }
-  assert.deepEqual(buttons.spend.map(btn => btn.dataset.spend), Object.keys(expected))
+  // $450 * 6.4% = $28.80 (< $29), so Math.ceil gives 6.5%.
+  assert.deepEqual(buttons.spend.map(btn => btn.dataset.spend), ['100', '300', '500', '1000'])
+  const expected = { 100: [29.0, 15.0], 300: [9.7, 5.0], 500: [5.8, 3.0], 1000: [2.9, 1.5] }
   for (const button of buttons.spend) {
     button.fire('click')
     const amount = button.dataset.spend
     assert.equal(get('calc-spend-out').textContent, '$' + Number(amount).toLocaleString('en-US'))
-    for (const [index, tier] of ['pro', 'founding'].entries()) {
-      const pct = expected[amount][index]
-      assert.equal(get('calc-' + tier + '-pct').textContent, pct.toFixed(1) + '%')
-      assert.equal(get('calc-' + tier + '-bar').value, pct)
-    }
+    assert.equal(get('calc-pro-pct').textContent, expected[amount][0].toFixed(1) + '%')
+    assert.equal(get('calc-founding-pct').textContent, expected[amount][1].toFixed(1) + '%')
   }
+  get('calc-spend').value = '450'
+  get('calc-spend').fire('change')
+  assert.equal(get('calc-pro-pct').textContent, '6.5%')
 })
 
 test('pricing assigns each shipped feature and price to the correct tier', () => {
-  const [free, pro, team] = html.split('<div class="tier').slice(1, 4)
-    .map(card => card.split('<div id="waitlist"')[0].replace(/<[^>]+>/g, '').toLowerCase())
-  for (const text of ['$29', 'founding $15/mo · first 10 spots', 'savings receipt', 'stuck agent stopper',
+  const [free, pro, team] = html.split('<article class="tier').slice(1, 4)
+    .map(card => card.split('<div id="break-even"')[0].replace(/<[^>]+>/g, '').toLowerCase())
+  for (const text of ['$29', '$290/year', 'founding $15/mo · first 10 spots', 'savings receipt', 'stuck agent stopper',
     'timed permission passes', 'safe tool results', 'context spend guard', 'opt-in pay once cache',
     'multi-agent caps', 'auto-routing', '14-pattern dlp', 'mcp pinning', 'remote approvals',
     'git worktree contracts', 'ed25519 audit archive']) {
     assert.ok(pro.includes(text) && !free.includes(text), text)
   }
-  for (const text of ['$99', 'everything in pro', 'policy proof', 'private data lock', 'private cloud mode',
+  for (const text of ['$99', '$990/year', 'everything in pro', 'policy proof', 'private data lock', 'private cloud mode',
     'client budget envelopes shared across machines', '25 machines', '25 seats with rbac',
     '365-day signed archive', '100 policy templates']) {
     assert.ok(team.includes(text) && !pro.includes(text) && !free.includes(text), text)
@@ -191,7 +228,6 @@ test('docs and updated Free Core sources contain no forbidden copy', async () =>
   for (const entry of await readdir(join(import.meta.dirname, 'docs'), { recursive: true, withFileTypes: true })) {
     if (entry.isFile()) files.push(join(entry.parentPath, entry.name))
   }
-  // The shorter name also matches the longer form. Keep literals out of this source.
   for (const file of files) {
     const content = await readFile(resolve(import.meta.dirname, file), 'latin1')
     assert.equal(/a[x]el|b[r]oker/i.test(content), false, file)
